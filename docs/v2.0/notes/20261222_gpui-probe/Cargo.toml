@@ -13,6 +13,7 @@ futures = "0.3.34"
 gpui = "=0.3.0"
 gpui-component = "=1.1.0"
 gpui_platform = "=0.3.0"
+log = "0.4"
 
 # Same as WinRemap's release profile, so the exe size is comparable.
 [profile.release]
