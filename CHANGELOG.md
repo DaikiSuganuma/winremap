@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing a user can notice yet. This version reorganizes the code behind the
-same behaviour (`docs/v1.1/01_development-plan.md`); an entry appears here only
-when something changes that a user could see.
+Nothing a user can notice yet. 1.1 was never released: it reorganized the code
+behind the same behaviour (`docs/v1.1/01_development-plan.md`), and that work
+ships as part of 2.0, which moves the settings and log windows from egui to
+gpui (`docs/v2.0/01_development-plan.md`). Entries appear here as things a user
+could see change.
 
 ## [1.0.1] - 2026-09-14
 
