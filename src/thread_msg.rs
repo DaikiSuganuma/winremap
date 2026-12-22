@@ -12,10 +12,31 @@
 
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_UNAWARE, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, KillTimer, MSG, PostThreadMessageW, SetTimer, TranslateMessage,
     WM_QUIT,
 };
+
+/// Makes every window the calling thread creates from here on DPI-unaware,
+/// whatever the process says (ADR 0091).
+///
+/// The overlay panels are laid out in unscaled pixels and rely on Windows to
+/// stretch them on a scaled display — a 96-pixel panel is 144 real pixels at
+/// 150%. That only happens for a window created in an unaware context, and
+/// the process stops being unaware on its own: winit declares awareness when
+/// the egui loop starts, and a gpui build is aware from its manifest onwards.
+/// A panel created after that would come out at two thirds of its size.
+/// Pinning the thread keeps the panels the size they have always been, no
+/// matter when they are created.
+///
+/// Called once, at the top of a feature thread, before it creates its window.
+pub fn pin_thread_dpi_unaware() {
+    // SAFETY: a documented DPI_AWARENESS_CONTEXT value; the call only changes
+    // this thread's own context. The previous context it returns is not
+    // needed, because the thread keeps this one for its whole life.
+    let _ = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_UNAWARE) };
+}
 
 pub fn current_thread_id() -> u32 {
     // SAFETY: no preconditions.

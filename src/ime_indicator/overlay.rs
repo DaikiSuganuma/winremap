@@ -92,6 +92,9 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn create() -> windows::core::Result<Self> {
+        // Before the window exists: a window keeps the DPI context of the
+        // thread at the moment it was created.
+        crate::thread_msg::pin_thread_dpi_unaware();
         // SAFETY: wndproc is a static fn valid for the process lifetime.
         // RegisterClassW failing because the class already exists (a
         // restarted indicator thread) is fine — CreateWindowExW below is
