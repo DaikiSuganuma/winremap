@@ -1,6 +1,6 @@
 # ADR 0090: gpui への移行の間、gpui 版の GUI を Cargo フィーチャー `gpui-gui` で切り替える
 
-- ステータス: 承認（[v2.0 開発計画](../01_development-plan.md) §6「G1〜G3 の間は egui 版を消さず、Cargo のフィーチャーで切り替えられるようにする」の実装。オーナーは 2026-12-22 に計画の着手を決めた）
+- ステータス: 終了（2026-12-22。この ADR が自分で定めた期限の G4 に達し、[ADR 0094](0094-remove-egui.md) がフィーチャーと `allow` を消した）。元のステータス: 承認（[v2.0 開発計画](../01_development-plan.md) §6「G1〜G3 の間は egui 版を消さず、Cargo のフィーチャーで切り替えられるようにする」の実装。オーナーは 2026-12-22 に計画の着手を決めた）
 - 日付: 2026-12-22
 - 作成: Claude Code（AI モデル: claude-fable-5-2）／レビュー・承認: オーナー
 - 関連: [ADR 0089](0089-gui-framework-gpui.md)（gpui への載せ替え）、[ADR 0053](../../v0.4/decisions/0053-test-inject-mode.md)（既定 OFF のフィーチャーの前例）

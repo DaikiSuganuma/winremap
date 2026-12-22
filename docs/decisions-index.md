@@ -93,8 +93,10 @@
 | [0085](v1.1/decisions/0085-feature-thread-worker.md) | 機能スレッドの起動・停止とスレッドメッセージの配管を 1 か所ずつにする | v1.1 | 承認 |
 | [0086](v1.1/decisions/0086-hook-decisions-as-a-pure-engine.md) | フックが 1 つのキーイベントで何をするかは、ライブラリの純粋な状態機械が決める | v1.1 | 承認 |
 | [0087](v1.1/decisions/0087-remove-answered-probes.md) | 問いに答え終えた調査プローブは `examples/` から消す | v1.1 | 承認 |
-| [0088](v1.1/decisions/0088-keep-the-eframe-fork.md) | eframe のフォークは持ち続け、egui のリリースごとに載せ替える手順を文書にする | v1.1 | 承認 |
+| [0088](v1.1/decisions/0088-keep-the-eframe-fork.md) | eframe のフォークは持ち続け、egui のリリースごとに載せ替える手順を文書にする | v1.1 | superseded by 0094 |
 | [0089](v2.0/decisions/0089-gui-framework-gpui.md) | 設定 GUI とログウィンドウのフレームワークを egui から gpui に載せ替える | v2.0 | 承認 |
-| [0090](v2.0/decisions/0090-gpui-gui-feature.md) | gpui への移行の間、gpui 版の GUI を Cargo フィーチャー `gpui-gui` で切り替える | v2.0 | 承認 |
+| [0090](v2.0/decisions/0090-gpui-gui-feature.md) | gpui への移行の間、gpui 版の GUI を Cargo フィーチャー `gpui-gui` で切り替える | v2.0 | 終了（期限の G4 に到達、ADR 0094） |
 | [0091](v2.0/decisions/0091-overlay-threads-stay-dpi-unaware.md) | オーバーレイを持つスレッドは DPI 非対応のコンテキストに固定する | v2.0 | 承認 |
 | [0092](v2.0/decisions/0092-gpui-component.md) | gpui の窓の部品に gpui-component を使う | v2.0 | 承認 |
+| [0093](v2.0/decisions/0093-gui-drawing-layer.md) | GUI を「知っていること」と「描くこと」に分け、ツールキットの名前は描く側のディレクトリにだけ書く | v2.0 | 承認 |
+| [0094](v2.0/decisions/0094-remove-egui.md) | egui・eframe のフォーク・フィーチャー `gpui-gui` を外し、gpui の窓を既定にする | v2.0 | 承認 |

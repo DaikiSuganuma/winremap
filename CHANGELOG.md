@@ -7,11 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing a user can notice yet. 1.1 was never released: it reorganized the code
-behind the same behaviour (`docs/v1.1/01_development-plan.md`), and that work
-ships as part of 2.0, which moves the settings and log windows from egui to
-gpui (`docs/v2.0/01_development-plan.md`). Entries appear here as things a user
-could see change.
+1.1 was never released: it reorganized the code behind the same behaviour
+(`docs/v1.1/01_development-plan.md`), and that work ships as part of 2.0
+(`docs/v2.0/01_development-plan.md`).
+
+### Changed
+
+- **The settings window and the log window are drawn by a different GUI
+  toolkit** — gpui instead of egui (ADR 0089, ADR 0094). They show the same
+  things and do the same things; what differs is how they look, which now
+  follows the toolkit's own light and dark themes, and how the text boxes
+  behave, which are the toolkit's. The reason is maintenance, not appearance:
+  the egui build depended on a patched copy of egui that had to be re-applied
+  by hand for every egui release.
+- **`winremap.exe` is larger.** gpui brings a GPU renderer and its own text
+  stack.
+- **WinRemap is DPI-aware from start-up.** The windows are sharp on a scaled
+  display instead of being stretched by Windows. The IME indicator and the
+  macro-recording banner keep the size they had (ADR 0091).
 
 ## [1.0.1] - 2026-09-14
 
