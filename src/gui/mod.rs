@@ -92,6 +92,10 @@ pub fn take_reload_request() -> bool {
 pub(crate) fn hide_config() {
     CONFIG_OPEN.store(false, Ordering::SeqCst);
     log::action(&i18n::action_closed(i18n::t().config_window_title));
+    // The window may be asking for this itself (the footer's "Close" on an
+    // unsaved draft). A host that draws only when woken has to be told the
+    // flag dropped; one that is mid-frame loses nothing by it.
+    host::wake();
 }
 
 /// Opens the settings window, or brings it to the front if it is already up.

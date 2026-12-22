@@ -36,13 +36,16 @@ pub(super) struct FileList {
     loaded_seen: Option<draft::FileStamp>,
 }
 
-struct FileEntry {
-    name: String,
-    changed: bool,
+pub(super) struct FileEntry {
+    pub(super) name: String,
+    pub(super) changed: bool,
 }
 
 impl FileList {
-    fn refresh(&mut self, path: &Path) {
+    /// Looks at the folder again if something says it may have changed.
+    /// Returns whether it looked — the gpui window redraws on that, since it
+    /// has no frame of its own to notice on.
+    pub(super) fn refresh(&mut self, path: &Path) -> bool {
         let cue = crate::gui::watch::take_dirty();
         let loaded = crate::gui::loaded_stamp();
         if crate::gui::watch::active() {
@@ -50,20 +53,22 @@ impl FileList {
             // watch cue, on a reload, or on the first frame — otherwise
             // painting never touches the disk at all.
             if !cue && loaded == self.loaded_seen && self.checked.is_some() {
-                return;
+                return false;
             }
         } else if !cue
             && let Some(checked) = self.checked
             && checked.elapsed() < FILE_POLL_INTERVAL
         {
-            return;
+            return false;
         }
         self.checked = Some(Instant::now());
         self.loaded_seen = loaded;
         self.entries.clear();
-        let Some(folder) = path.parent() else { return };
+        let Some(folder) = path.parent() else {
+            return true;
+        };
         let Ok(dir) = std::fs::read_dir(folder) else {
-            return;
+            return true;
         };
         let mut names: Vec<String> = dir
             .flatten()
@@ -90,9 +95,14 @@ impl FileList {
             }
             self.entries.push(FileEntry { name, changed });
         }
+        true
     }
 
-    fn is_changed(&self, name: &str) -> bool {
+    pub(super) fn entries(&self) -> &[FileEntry] {
+        &self.entries
+    }
+
+    pub(super) fn is_changed(&self, name: &str) -> bool {
         self.entries
             .iter()
             .any(|entry| entry.name == name && entry.changed)
@@ -123,7 +133,7 @@ fn monospace_width(ui: &egui::Ui, text: &str) -> f32 {
 ///
 /// `width` measures a candidate; taking it as an argument keeps this pure, so
 /// the shortening can be tested without a font.
-fn elide_path(path: &str, budget: f32, width: impl Fn(&str) -> f32) -> String {
+pub(super) fn elide_path(path: &str, budget: f32, width: impl Fn(&str) -> f32) -> String {
     if width(path) <= budget {
         return path.to_owned();
     }
@@ -160,7 +170,7 @@ fn elide_path(path: &str, budget: f32, width: impl Fn(&str) -> f32) -> String {
 }
 
 /// The file's name for display; the path up to it is the folder's job.
-fn file_name(path: &Path) -> String {
+pub(super) fn file_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
@@ -301,8 +311,7 @@ impl ConfigWindow {
                 .on_hover_text(texts.menu_reload)
                 .clicked()
             {
-                crate::gui::log::action(texts.menu_reload);
-                crate::gui::request_reload();
+                reload_config();
             }
         }
         ui.add_space(gap);
@@ -337,7 +346,7 @@ impl ConfigWindow {
 /// 2026-07-22).
 fn file_menu_ui(ui: &mut egui::Ui, files: &FileList, path: &Path, active: &str) {
     let texts = i18n::t();
-    for entry in &files.entries {
+    for entry in files.entries() {
         let current = entry.name == active;
         let label = format!(
             "{}{}{}",
@@ -351,17 +360,8 @@ fn file_menu_ui(ui: &mut egui::Ui, files: &FileList, path: &Path, active: &str) 
         } else {
             row
         };
-        if row.clicked()
-            && !current
-            && let Some(folder) = path.parent()
-        {
-            // Switching = swap the path, then the ordinary reload path does
-            // the loading (ADR 0050). A file that fails to load behaves like
-            // any failed reload: the live table stays. The choice also
-            // outlives the run, which is what `choose_` means here (ADR 0077).
-            crate::gui::log::action(&i18n::action_switch_file(&entry.name));
-            crate::gui::choose_config_path(folder.join(&entry.name));
-            crate::gui::request_reload();
+        if row.clicked() && !current {
+            switch_file(path, &entry.name);
         }
     }
     ui.separator();
@@ -378,17 +378,42 @@ fn file_menu_ui(ui: &mut egui::Ui, files: &FileList, path: &Path, active: &str) 
     ui.add_space(f32::from(CELL_PAD));
     ui.horizontal(|ui| {
         ui.add_space(NOTE_GAP);
-        if icons::link(ui, Icon::Folder, texts.config_open_folder)
-            && let Some(folder) = path.parent()
-        {
-            crate::gui::log::action(texts.config_open_folder);
-            if !crate::gui::win32::open_folder(folder) {
-                crate::notify::error(&i18n::open_folder_failed(&folder.display().to_string()));
-            }
+        if icons::link(ui, Icon::Folder, texts.config_open_folder) {
+            open_config_folder(path);
         }
         ui.add_space(NOTE_GAP);
     });
     ui.add_space(f32::from(CELL_PAD));
+}
+
+/// The dropdown's file rows: makes another `*.toml` of the same folder the
+/// active config.
+///
+/// Switching = swap the path, then the ordinary reload path does the loading
+/// (ADR 0050). A file that fails to load behaves like any failed reload: the
+/// live table stays. The choice also outlives the run, which is what
+/// `choose_` means here (ADR 0077).
+pub(super) fn switch_file(path: &Path, name: &str) {
+    let Some(folder) = path.parent() else { return };
+    crate::gui::log::action(&i18n::action_switch_file(name));
+    crate::gui::choose_config_path(folder.join(name));
+    crate::gui::request_reload();
+}
+
+/// The dropdown's "open folder": the config's folder, in Explorer.
+pub(super) fn open_config_folder(path: &Path) {
+    let Some(folder) = path.parent() else { return };
+    crate::gui::log::action(i18n::t().config_open_folder);
+    if !crate::gui::win32::open_folder(folder) {
+        crate::notify::error(&i18n::open_folder_failed(&folder.display().to_string()));
+    }
+}
+
+/// The reload button beside the dropdown.
+pub(super) fn reload_config() {
+    let texts = i18n::t();
+    crate::gui::log::action(texts.menu_reload);
+    crate::gui::request_reload();
 }
 
 /// Hands the file to whatever the user associated with `.toml`. Moved here
@@ -397,7 +422,7 @@ fn file_menu_ui(ui: &mut egui::Ui, files: &FileList, path: &Path, active: &str) 
 ///
 /// A failure is reported rather than swallowed: the button doing nothing at
 /// all is exactly the bug ADR 0038 came from.
-fn open_in_default_editor(path: &Path) {
+pub(super) fn open_in_default_editor(path: &Path) {
     crate::gui::log::action(&i18n::action_open_editor(&path.display().to_string()));
     if !crate::gui::win32::open_in_default_editor(path) {
         crate::notify::error(&i18n::open_editor_failed(&path.display().to_string()));

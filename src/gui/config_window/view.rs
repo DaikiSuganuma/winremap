@@ -71,7 +71,7 @@ pub(super) fn keymap_ui(
 /// The maps iterate in arbitrary order, so the sort is what keeps the table
 /// from reshuffling between frames. Sharing this with the duplicate scan is
 /// what makes the two agree on what "the same input" means.
-fn rule_rows(keymap: &Keymap) -> Vec<(String, String)> {
+pub(super) fn rule_rows(keymap: &Keymap) -> Vec<(String, String)> {
     // The keyboard's own spelling, so this table, the comments keyed off it,
     // and the file all say `C-;` for the same rule (ADR 0063).
     let layout = crate::layout::current();
@@ -101,7 +101,7 @@ fn rule_rows(keymap: &Keymap) -> Vec<(String, String)> {
 /// A key bound in two keymaps is the thing that is impossible to see in a
 /// long config file and surprising at the keyboard: only one of them can win
 /// (ADR 0004), and which one is not obvious from reading either in isolation.
-fn shared_inputs(table: &RemapTable, index: usize) -> HashMap<String, Vec<String>> {
+pub(super) fn shared_inputs(table: &RemapTable, index: usize) -> HashMap<String, Vec<String>> {
     let mut owners: HashMap<String, Vec<String>> = HashMap::new();
     let Some(mine) = table.keymaps.get(index) else {
         return owners;
@@ -171,20 +171,28 @@ fn rules_ui(
 /// Explains the arrows, and where the pacing between them comes from — only
 /// for keymaps that actually have a macro, so it does not become noise.
 fn macro_note_ui(ui: &mut egui::Ui, keymap: &Keymap) {
+    if let Some(text) = macro_note_text(keymap) {
+        ui.add_space(NOTE_GAP);
+        own_note(ui, &text);
+    }
+}
+
+/// The note under a rule list that has a macro in it; `None` for one that
+/// has none.
+pub(super) fn macro_note_text(keymap: &Keymap) -> Option<String> {
     let has_macro = keymap
         .exact
         .values()
         .chain(keymap.seqs.values().flat_map(|seconds| seconds.values()))
         .any(|output| matches!(output, Output::Seq(_)));
     if !has_macro {
-        return;
+        return None;
     }
     let delay = crate::hook::REMAP_TABLE
         .load()
         .as_ref()
         .map_or(0, |table| table.macro_delay_ms);
-    ui.add_space(NOTE_GAP);
-    own_note(ui, &i18n::macro_note(delay));
+    Some(i18n::macro_note(delay))
 }
 
 /// A macro is a sequence, so it reads as one: arrows say "then", where the
@@ -206,6 +214,30 @@ pub(super) fn general_ui(ui: &mut egui::Ui, table: &RemapTable, comments: &Confi
     // No pane title — same reasoning as the keymap pane: the breadcrumb
     // already says where you are.
     section(ui, Icon::Macro, texts.config_macro_section, "[macro]");
+    settings_table(ui, "macro-settings", &macro_rows(table, comments));
+
+    if table.macro_record.is_some() {
+        recorded_macro_ui(ui);
+    }
+
+    section(ui, Icon::Ime, texts.config_ime_indicator, "[ime_indicator]");
+    settings_table(
+        ui,
+        "ime-settings",
+        &ime_rows(&table.ime_indicator, comments),
+    );
+}
+
+/// One row of a settings section: what it is, the key in the file, the value
+/// in effect, and the user's own note.
+pub(super) type SettingRow<'a> = (&'a str, &'a str, String, Option<&'a str>);
+
+/// The rows of the `[macro]` section.
+pub(super) fn macro_rows<'a>(
+    table: &RemapTable,
+    comments: &'a ConfigComments,
+) -> Vec<SettingRow<'a>> {
+    let texts = i18n::t();
     // The v0.1 spelling still works, so show whichever key the file uses
     // (ADR 0039) - otherwise the comment column would come up empty.
     let (delay_key, delay_comment) = match comments.general("macro.delay_ms") {
@@ -215,7 +247,7 @@ pub(super) fn general_ui(ui: &mut egui::Ui, table: &RemapTable, comments: &Confi
             None => ("delay_ms", None),
         },
     };
-    let mut rows: Vec<(&str, &str, String, Option<&str>)> = vec![(
+    let mut rows: Vec<SettingRow<'a>> = vec![(
         texts.config_macro_delay,
         delay_key,
         table.macro_delay_ms.to_string(),
@@ -244,14 +276,7 @@ pub(super) fn general_ui(ui: &mut egui::Ui, table: &RemapTable, comments: &Confi
             comments.general("macro.record_play"),
         ));
     }
-    settings_table(ui, "macro-settings", &rows);
-
-    if table.macro_record.is_some() {
-        recorded_macro_ui(ui);
-    }
-
-    section(ui, Icon::Ime, texts.config_ime_indicator, "[ime_indicator]");
-    ime_ui(ui, &table.ime_indicator, comments);
+    rows
 }
 
 /// The macro held in memory right now, rendered the way a config macro is so
@@ -263,15 +288,7 @@ pub(super) fn general_ui(ui: &mut egui::Ui, table: &RemapTable, comments: &Confi
 /// for it in the file and never find it.
 pub(super) fn recorded_macro_ui(ui: &mut egui::Ui) {
     let texts = i18n::t();
-    let commands = crate::macro_record::recorded();
-    let rendered = match commands {
-        Some(ref commands) if !commands.is_empty() => commands
-            .iter()
-            .map(|combo| combo.to_string())
-            .collect::<Vec<_>>()
-            .join(" → "),
-        _ => texts.config_none.to_owned(),
-    };
+    let rendered = recorded_macro_text();
     ui.add_space(NOTE_GAP);
     // Given its own filled box rather than another table row (owner decision
     // 2026-07-21). It is the one value in this window that changes while you
@@ -298,9 +315,21 @@ pub(super) fn recorded_macro_ui(ui: &mut egui::Ui) {
     own_note(ui, texts.config_macro_recorded_note);
 }
 
+/// The macro held in memory, as one line; "(none)" when there is none.
+pub(super) fn recorded_macro_text() -> String {
+    match crate::macro_record::recorded() {
+        Some(ref commands) if !commands.is_empty() => commands
+            .iter()
+            .map(|combo| combo.to_string())
+            .collect::<Vec<_>>()
+            .join(" → "),
+        _ => i18n::t().config_none.to_owned(),
+    }
+}
+
 /// The shared four-column shape for a settings section: what it is, the key
 /// in the file, the value in effect, and the user's own note.
-fn settings_table(ui: &mut egui::Ui, id: &str, rows: &[(&str, &str, String, Option<&str>)]) {
+fn settings_table(ui: &mut egui::Ui, id: &str, rows: &[SettingRow<'_>]) {
     let texts = i18n::t();
     let columns = [
         texts.config_column_item,
@@ -319,7 +348,11 @@ fn settings_table(ui: &mut egui::Ui, id: &str, rows: &[(&str, &str, String, Opti
     });
 }
 
-fn ime_ui(ui: &mut egui::Ui, settings: &IndicatorSettings, comments: &ConfigComments) {
+/// The rows of the `[ime_indicator]` section.
+pub(super) fn ime_rows<'a>(
+    settings: &IndicatorSettings,
+    comments: &'a ConfigComments,
+) -> Vec<SettingRow<'a>> {
     let texts = i18n::t();
     let triggers = if settings.trigger_keys.is_empty() {
         texts.config_none.to_owned()
@@ -381,14 +414,12 @@ fn ime_ui(ui: &mut egui::Ui, settings: &IndicatorSettings, comments: &ConfigComm
         ));
     }
 
-    let rows: Vec<(&str, &str, String, Option<&str>)> = rows
-        .into_iter()
+    rows.into_iter()
         .map(|(label, key, value)| {
             let comment = comments.general(&format!("ime_indicator.{key}"));
             (label, key, value, comment)
         })
-        .collect();
-    settings_table(ui, "ime-settings", &rows);
+        .collect()
 }
 
 fn on_off(value: bool) -> String {

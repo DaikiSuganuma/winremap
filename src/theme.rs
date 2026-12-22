@@ -308,6 +308,62 @@ pub mod gpui_windows {
         theme.foreground.opacity(super::CHROME_FILL_LERP)
     }
 
+    /// Width of the settings window's navigation tree, and of the notation
+    /// legend on the other side of the detail pane.
+    pub const NAV_WIDTH: f32 = 220.0;
+    pub const LEGEND_WIDTH: f32 = 240.0;
+
+    /// The line under a key-notation box — its reading, or what is wrong
+    /// with it — and the small print of the key-name reference.
+    pub const FEEDBACK_TEXT: f32 = 12.0;
+
+    /// Width of the comment column in an editable rule table. Fixed, so the
+    /// output box beside it takes what a wide window has to spare and the
+    /// comment still has room to be read in a narrow one.
+    pub const EDIT_COMMENT_WIDTH: f32 = 150.0;
+
+    /// Width of a numeric setting's slider.
+    pub const SLIDER_WIDTH: f32 = 220.0;
+
+    /// Width of the key-name reference behind the `?` buttons.
+    pub const KEY_HELP_WIDTH: f32 = 360.0;
+
+    /// The header band while editing: leans toward the warning colour,
+    /// enough to say "this is not the ordinary window", not enough to shout
+    /// (v0.4 screen design §2.4).
+    pub fn edit_mode_fill(theme: &Theme) -> Hsla {
+        theme.warning.opacity(super::EDIT_MODE_LERP)
+    }
+
+    /// The footer band for validation errors and confirmations. Leans
+    /// further — it is asking for a decision (screen design §6.4/§7).
+    pub fn warn_band_fill(theme: &Theme) -> Hsla {
+        theme.warning.opacity(super::WARN_BAND_LERP)
+    }
+
+    /// Zebra striping for a table's body rows: barely there, enough for the
+    /// eye to stay on a row across a wide table.
+    pub fn table_stripe(theme: &Theme) -> Hsla {
+        theme.foreground.opacity(0.03)
+    }
+
+    /// Full-row fill behind the selected navigation entry: a quiet grey,
+    /// like Explorer's selection, not an accent colour (owner decision
+    /// 2026-07-22).
+    pub fn sidebar_selection_fill(theme: &Theme) -> Hsla {
+        theme.foreground.opacity(super::NAV_SELECTION_LERP)
+    }
+
+    /// Full-row fill under the pointer, one step quieter than the selection.
+    pub fn sidebar_hover_fill(theme: &Theme) -> Hsla {
+        theme.foreground.opacity(super::NAV_HOVER_LERP)
+    }
+
+    /// Fill for a box that has to stand out from the tables around it.
+    pub fn highlight_fill(theme: &Theme) -> Hsla {
+        theme.foreground.opacity(super::HIGHLIGHT_FILL_LERP)
+    }
+
     /// The log's time column, and the mechanics under a decision.
     pub fn log_weak_text(theme: &Theme) -> Hsla {
         theme.muted_foreground
