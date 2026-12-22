@@ -426,9 +426,11 @@ repository, point your AI agent at it, and describe the feature you want.
 
 ## Security
 
-- WinRemap **never logs or stores keystrokes** and contains **no network
-  code** (no telemetry, no auto-update). The code base enforces this by
-  policy; see [AGENTS.md](AGENTS.md).
+- WinRemap **never logs or stores keystrokes** and **makes no network
+  connections** (no telemetry, no auto-update). The code base enforces this by
+  policy; see [AGENTS.md](AGENTS.md). WinRemap's own code contains no network
+  code. Since 2.0 the toolkit its windows are drawn with brings crates that
+  can use the network into the dependency tree; WinRemap never calls them.
 - Official builds come from **two** channels: the
   [Microsoft Store](https://apps.microsoft.com/detail/9N6TQDXRX5WV) (signed by
   Microsoft) and
@@ -444,13 +446,18 @@ repository, point your AI agent at it, and describe the feature you want.
   keybinding configuration for Keyhac (MIT)
 - [xremap](https://github.com/xremap/xremap) — the architectural reference
   for per-application remapping on Linux (MIT)
-- [Bootstrap Icons](https://icons.getbootstrap.com/) — the tray menu icons
-  (MIT), rasterized at build time from the SVGs in `assets/icons/`
+- [Bootstrap Icons](https://icons.getbootstrap.com/) — the icons in the tray
+  menu and on the buttons of the windows (MIT), from the SVGs in
+  `assets/icons/`
+- [GPUI](https://github.com/zed-industries/gpui) and
+  [GPUI Component](https://crates.io/crates/gpui-component) — the toolkit the
+  settings and log windows are drawn with (Apache-2.0), and
+  [Lucide](https://lucide.dev), the icons its parts use (ISC)
 
 ## License
 
 [MIT](LICENSE) — Copyright (c) 2026 Daiki Suganuma
 
-Bootstrap Icons is MIT too, and its pixels are embedded in `winremap.exe`, so
-its notice ships with the binary: see
+Bootstrap Icons (MIT), GPUI and GPUI Component (Apache-2.0) and Lucide (ISC)
+are embedded in `winremap.exe`, so their notices ship with the binary: see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
