@@ -1,16 +1,14 @@
-//! The settings window on gpui (ADR 0089). Built instead of the egui
-//! drawing code in the sibling files under the `gpui-gui` feature.
+//! The settings window (ADR 0089).
 //!
-//! The window's state and everything it *does* — which entry is selected,
-//! reading the comments, the file list, saving — is [`ConfigWindow`], the
-//! same struct the egui window is. Only the drawing is here, so the two
-//! windows cannot come to disagree about anything but looks.
+//! Only the drawing is here. The window's state and everything it *does* —
+//! which entry is selected, reading the comments, the file list, the draft,
+//! saving — is `gui::config_window`'s [`ConfigWindow`], which names no
+//! toolkit (ADR 0093).
 //!
 //! * `header` — the address bar, with the edit / save / revert buttons
 //! * `panes` — the tree, the breadcrumb, the read-only panes, the legend
-//! * `parts` — the table and the other primitives
-//!
 //! * `edit` — edit mode: the draft's boxes, sliders and footer band
+//! * `parts` — the table and the other primitives
 
 mod edit;
 mod header;
@@ -24,9 +22,10 @@ use std::time::Duration;
 use gpui::{Context, Div, Pixels, Render, Task, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme as _, scroll::ScrollableElement as _};
 
-use super::{ConfigWindow, Selection};
+use super::look;
+use crate::gui::config_window::{ConfigWindow, Selection, rows};
 use crate::i18n;
-use crate::theme::{self, gpui_windows as look};
+use crate::theme;
 use parts::Labels;
 use winremap::config::draft::FileStamp;
 use winremap::keymap::RemapTable;
@@ -75,7 +74,7 @@ impl Shown {
             config: crate::gui::active_config_path(),
             loaded: crate::gui::loaded_stamp(),
             status: crate::gui::status(),
-            recorded: super::view::recorded_macro_text(),
+            recorded: rows::recorded_macro_text(),
         }
     }
 }
@@ -105,6 +104,9 @@ impl SettingsWindow {
                 }
                 let alive = this.update(cx, |this, cx| {
                     let path = crate::gui::active_config_path();
+                    // Follows the active file's folder, which the address
+                    // bar can change; a no-op while it stays put.
+                    crate::gui::watch::sync(true, path.parent());
                     // Asked first and on its own: it is what consumes the
                     // folder watch's cue, and must run even when something
                     // else already called for a redraw.
@@ -119,6 +121,8 @@ impl SettingsWindow {
                 }
             }
         });
+        // The folder watch lives exactly as long as the window (ADR 0051).
+        crate::gui::watch::sync(true, crate::gui::active_config_path().parent());
         Self {
             state: ConfigWindow::default(),
             shown: None,
@@ -127,6 +131,12 @@ impl SettingsWindow {
             inputs: edit::Inputs::default(),
             _poll: poll,
         }
+    }
+}
+
+impl Drop for SettingsWindow {
+    fn drop(&mut self) {
+        crate::gui::watch::sync(false, None);
     }
 }
 
@@ -165,7 +175,8 @@ impl Render for SettingsWindow {
             .size_full()
             .child(header)
             .child(body)
-            // Above the status bar, where egui stacked it.
+            // Above the status bar: a question about the draft belongs
+            // next to the draft, not under the window's furniture.
             .children(footer)
             .child(status)
     }
@@ -186,7 +197,7 @@ impl SettingsWindow {
         let border = cx.theme().border;
 
         let tree = div()
-            .w(px(look::NAV_WIDTH))
+            .w(px(theme::NAV_WIDTH))
             .flex_none()
             .h_full()
             .border_r_1()
@@ -233,7 +244,7 @@ impl SettingsWindow {
         // pane behaves the same way.
         let legend = self.state.shows_rules(table).then(|| {
             div()
-                .w(px(look::LEGEND_WIDTH))
+                .w(px(theme::LEGEND_WIDTH))
                 .flex_none()
                 .h_full()
                 .border_l_1()

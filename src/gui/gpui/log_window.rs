@@ -1,18 +1,11 @@
-//! The tray's "Show log" window, on gpui (ADR 0089). The egui one is the
-//! second half of `log.rs`; this replaces it under the `gpui-gui` feature.
+//! The tray's "Show log" window (ADR 0089).
 //!
 //! Only the drawing lives here. The buffer, what a line is, what the controls
-//! do and what they leave in the log are `log.rs`'s, shared by both windows,
-//! so the two cannot come to disagree about anything but looks.
+//! do and what they leave in the log are `gui/log.rs`'s (ADR 0093).
 //!
-//! How it differs from the egui window:
-//!
-//! * It keeps a copy of the visible lines and replaces it when the buffer's
-//!   revision moves, rather than locking the buffer on every frame. gpui
-//!   draws when something changed, not continuously, so there is no "every
-//!   frame" to do it on.
-//! * The buttons carry no icons yet. Whether the windows keep their icons is
-//!   part of the look, which the v2.0 plan leaves for G3 and G5.
+//! It keeps a copy of the visible lines and replaces it when the buffer's
+//! revision moves, rather than locking the buffer on every drawing: gpui
+//! draws when something changed, not continuously.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -23,9 +16,11 @@ use gpui::{
 };
 use gpui_component::{ActiveTheme as _, button::Button, checkbox::Checkbox, scroll::Scrollbar};
 
-use super::log::{Kind, Row, view};
+use super::{icon, look};
+use crate::gui::icons::Icon;
+use crate::gui::log::{self, Kind, Row, view};
 use crate::i18n;
-use crate::theme::{self, gpui_windows as look};
+use crate::theme;
 
 /// How often the window looks for new lines while it is up. Lines are
 /// produced by other threads; this only compares a counter, and the window is
@@ -54,7 +49,7 @@ impl LogWindow {
                 // The window is closing: nothing is left to redraw, and a
                 // timer that outlived its window would keep waking the
                 // thread ten times a second for nobody.
-                if !super::log::is_open() {
+                if !log::is_open() {
                     break;
                 }
                 let alive = this.update(cx, |this, cx| {
@@ -97,7 +92,7 @@ impl LogWindow {
         self.rows = Rc::from(rows);
         self.drawn = Some(now);
         // Sticks to the newest line unless the reader scrolled up to read
-        // history — the same rule the egui window had.
+        // history.
         if view::follow_tail() && at_end {
             self.scroll.scroll_to_bottom();
         }
@@ -162,6 +157,7 @@ impl Render for LogWindow {
             .bg(band)
             .child(
                 Button::new("clear")
+                    .icon(icon(Icon::Clear))
                     .label(texts.log_window_clear)
                     .on_click(cx.listener(|_, _, _, cx| {
                         view::clear();
@@ -170,6 +166,7 @@ impl Render for LogWindow {
             )
             .child(
                 Button::new("copy")
+                    .icon(icon(Icon::Copy))
                     .label(texts.log_window_copy)
                     .on_click(cx.listener(|_, _, _, cx| {
                         if let Some(text) = view::copy_text(view::detailed()) {
@@ -238,7 +235,7 @@ fn draw_row(i: usize, row: &Row, weak: Hsla, strong: Hsla) -> Div {
         .flex()
         .flex_none()
         .items_center()
-        .h(px(look::LOG_ROW_HEIGHT))
+        .h(px(theme::LOG_ROW_HEIGHT))
         .gap(px(theme::LOG_COLUMN_GAP))
         .whitespace_nowrap()
         .when(landmark, |line| line.font_weight(look::LOG_LANDMARK_WEIGHT));

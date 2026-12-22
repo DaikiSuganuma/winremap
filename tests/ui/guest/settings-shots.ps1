@@ -2,10 +2,9 @@
 # settings window, because whether a window reads well is something no
 # assertion covers (the same reason 00-log-view keeps its screenshots).
 #
-# Four pictures - the general page and a keymap's page, viewing and editing - of whichever build the
-# runner sent, so the egui and the gpui windows can be put side by side while
-# the windows are ported (v2.0 plan G3) and the manual's screenshots can be
-# retaken afterwards (G5).
+# Four pictures - the general page and a keymap's page, viewing and editing -  so a change
+# to the window can be looked at, and the manual's screenshots retaken (v2.0
+# plan G5).
 #
 # Run by name; it is not part of "all".
 #

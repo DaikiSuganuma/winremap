@@ -165,7 +165,8 @@ function WinappProperty([string]$Selector, [string]$Name, [string[]]$Target) {
 
 # Presses what the element offers. `invoke` tries the Invoke pattern and the
 # selection patterns, which is enough for a button and for most list items;
-# egui's tree items expose neither, so a real click by slug is the fallback.
+# not every clickable row offers either, so a real click by slug is the
+# fallback.
 # The slug comes from `search`, never typed by hand - it changes every run.
 function WinappActivate([string]$Name, [string[]]$Target) {
     $inv = W (@("ui", "invoke", $Name) + $Target)

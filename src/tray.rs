@@ -272,13 +272,12 @@ fn menu_icon(rgba: &[u8]) -> Option<tray_icon::menu::Icon> {
     tray_icon::menu::Icon::from_rgba(rgba.to_vec(), MENU_ICON_SIZE, MENU_ICON_SIZE).ok()
 }
 
-/// The app icon at menu size, for the caption row. Decoded from the 16 px PNG
-/// because menu items take raw pixels, not an .ico; `None` just leaves the
-/// row without an icon.
+/// The app icon at menu size, for the caption row: the exe's own icon
+/// resource (ordinal 1, embedded by build.rs), at the face drawn for this
+/// size rather than a larger one shrunk. `None` just leaves the row without
+/// an icon.
 fn app_menu_icon() -> Option<tray_icon::menu::Icon> {
-    let png = include_bytes!("../assets/png/kbd-enabled-16.png");
-    let data = eframe::icon_data::from_png_bytes(png).ok()?;
-    tray_icon::menu::Icon::from_rgba(data.rgba, data.width, data.height).ok()
+    tray_icon::menu::Icon::from_resource(1, Some((MENU_ICON_SIZE, MENU_ICON_SIZE))).ok()
 }
 
 /// Loads the owner-designed icon (assets/kbd*.ico, gray when disabled) from

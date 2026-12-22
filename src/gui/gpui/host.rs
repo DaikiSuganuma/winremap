@@ -1,23 +1,14 @@
-//! The gpui half of the GUI thread (ADR 0089): gpui's loop and the two
-//! windows it opens. Built instead of `egui_host` under the `gpui-gui`
-//! feature while the windows are ported (ADR 0090).
-//!
-//! What differs from the egui host, and why it is simpler:
+//! gpui's loop on the GUI thread, and the two windows it opens (ADR 0089).
 //!
 //! * **No host window.** gpui keeps running with zero windows
-//!   (`QuitMode::Explicit`), so nothing has to exist merely to own the loop
-//!   (compare ADR 0037).
-//! * **Windows are things, not declarations.** egui re-declares a window every
-//!   frame, so "which windows are wanted" was read on every frame. Here it is
-//!   read when something changes: `mod.rs` and `log` keep their flags, and
-//!   [`wake`] asks this thread to bring the windows in line with them.
+//!   (`QuitMode::Explicit`), so nothing has to exist merely to own the loop.
+//! * **Windows follow flags.** `gui/mod.rs` and `gui/log.rs` say which
+//!   windows are wanted; [`wake`] asks this thread to bring the screen in
+//!   line with them. Nothing here decides that a window should exist.
 //! * **Nothing polls.** With every window closed the thread is parked on the
 //!   wake channel.
 //!
-//! Still no `unsafe` in this file (invariant 3).
-//!
-//! The settings window is empty for now: its contents arrive in G3 of the
-//! v2.0 plan. The log window is `log_window.rs`.
+//! No `unsafe` in this file (invariant 3).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -33,9 +24,9 @@ use gpui::{
 
 use gpui_component::{Root, Theme};
 
-use super::config_window::SettingsWindow;
 use super::log_window::LogWindow;
-use super::{CONFIG_OPEN, FOCUS_CONFIG, log, win32};
+use super::settings::SettingsWindow;
+use crate::gui::{CONFIG_OPEN, FOCUS_CONFIG, log, win32};
 use crate::i18n;
 use crate::theme;
 
@@ -44,7 +35,7 @@ static WAKE: Mutex<Option<mpsc::UnboundedSender<()>>> = Mutex::new(None);
 
 /// Asks the running loop to bring its windows in line with what is wanted.
 /// Nothing happens when no loop runs.
-pub(super) fn wake() {
+pub(in crate::gui) fn wake() {
     if let Ok(wake) = WAKE.lock()
         && let Some(sender) = wake.as_ref()
     {
@@ -85,7 +76,7 @@ type Shared = Rc<RefCell<Open>>;
 
 /// Runs gpui's loop on the calling thread. Returns only if the loop ended,
 /// which nothing asks it to do.
-pub(super) fn run_loop() {
+pub(in crate::gui) fn run_loop() {
     let (sender, mut wakes) = mpsc::unbounded::<()>();
     if let Ok(mut wake) = WAKE.lock() {
         *wake = Some(sender);
@@ -139,7 +130,7 @@ pub(super) fn run_loop() {
     }
 }
 
-/// Records a close the user made, the way the egui windows did.
+/// Records a close the user made.
 fn closed_by_user(which: Which) {
     match which {
         Which::Config => {
@@ -248,7 +239,7 @@ fn fit_to_screen(wanted: Size<Pixels>, cx: &App) -> Size<Pixels> {
         return wanted;
     };
     let room = display.bounds().size;
-    let margin = px(theme::gpui_windows::SCREEN_MARGIN);
+    let margin = px(theme::SCREEN_MARGIN);
     size(
         wanted.width.min(room.width - margin),
         wanted.height.min(room.height - margin),

@@ -13,7 +13,9 @@
 //!   `unsafe {` block;
 //! * project brief §9 / guidelines §5 — the `winremap` library (the modules
 //!   `src/lib.rs` declares) never mentions the `windows` crate, so it keeps
-//!   running on a headless CI runner and on no OS at all.
+//!   running on a headless CI runner and on no OS at all;
+//! * ADR 0093 — the GUI toolkit is named only under `src/gui/gpui`, so the
+//!   drawing layer stays something that can be replaced as one piece.
 //!
 //! Comments are stripped before matching, so prose about `unsafe` is not a
 //! violation; a string literal containing `//` loses its tail, which only
@@ -230,6 +232,60 @@ fn the_library_knows_no_windows() {
         }
     }
     assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+}
+
+/// Where the GUI toolkit may be named (ADR 0093).
+const DRAWING_LAYER: &str = "src/gui/gpui/";
+
+/// The toolkit's crates, as a path through one starts. The module of our own
+/// that is called `gpui` is reached as `crate::gui::gpui`, and only from
+/// inside itself, so it never trips this outside the layer.
+const TOOLKIT: &[&str] = &[
+    "gpui::",
+    "gpui_component::",
+    "gpui_platform::",
+    "gpui_kit_assets::",
+];
+
+fn names_the_toolkit(code: &str) -> Option<&'static str> {
+    TOOLKIT.iter().copied().find(|needle| code.contains(needle))
+}
+
+/// ADR 0093: what a window knows and does is kept apart from how it is
+/// drawn, and the line between the two is a directory. A toolkit type in the
+/// settings window's state, or a toolkit call in the log's buffer, would not
+/// break anything today — it would only mean that the next toolkit has to be
+/// threaded through the whole GUI again, which is what this change undid.
+#[test]
+fn the_gui_toolkit_stays_in_the_drawing_layer() {
+    let mut problems = Vec::new();
+    for path in rust_files(&root().join("src")) {
+        let name = relative(&path);
+        if name.starts_with(DRAWING_LAYER) {
+            continue;
+        }
+        for (index, line) in read(&path).lines().enumerate() {
+            if let Some(hit) = names_the_toolkit(code_only(line)) {
+                problems.push(format!(
+                    "{name}:{}: `{hit}` outside {DRAWING_LAYER}",
+                    index + 1
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+}
+
+/// The scan above is only worth anything if it can see the toolkit where it
+/// is: a renamed crate or a moved directory would otherwise pass it empty.
+#[test]
+fn the_scan_sees_the_toolkit() {
+    let host = read(&root().join(DRAWING_LAYER).join("host.rs"));
+    assert!(
+        host.lines()
+            .any(|line| names_the_toolkit(code_only(line)).is_some())
+    );
+    assert!(names_the_toolkit(code_only("// gpui::App in a comment")).is_none());
 }
 
 /// The scan itself has to find what it is looking for, or a regression in

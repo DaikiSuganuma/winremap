@@ -1,8 +1,7 @@
-//! Edit mode on gpui (ADR 0049, v0.4 screen design §4.3 / §6 / §7): the
-//! tree with its add/delete/reorder controls, the editable keymap and
-//! general panes, the key-notation cells with their live readings, and the
-//! footer band for validation and confirmations. The egui counterparts are
-//! `edit.rs`, `edit_general.rs` and the second half of `nav.rs`.
+//! Edit mode (ADR 0049, v0.4 screen design §4.3 / §6 / §7): the tree with
+//! its add/delete/reorder controls, the editable keymap and general panes,
+//! the key-notation cells with their live readings, and the footer band for
+//! validation and confirmations.
 //!
 //! **The draft is the only copy of what is being edited.** A text box here
 //! is a gpui-component input, which keeps its own text; every change is
@@ -28,14 +27,17 @@ use gpui_component::{
     slider::{Slider, SliderEvent, SliderState},
 };
 
-use super::super::super::icons::Icon;
-use super::super::edit::{Notation, NotationCheck, check_notation};
-use super::super::nav::keymap_draft_label;
-use super::super::{CAPTURE_DELAY, Capture, CaptureTarget, Notice, PendingAction, Selection};
 use super::parts::{Labels, icon, own_note, section, weak};
 use super::{SettingsWindow, panes};
+use crate::gui::config_window::labels::keymap_draft_label;
+use crate::gui::config_window::notation::{Notation, NotationCheck, check_notation};
+use crate::gui::config_window::{
+    CAPTURE_DELAY, Capture, CaptureTarget, Notice, PendingAction, Selection,
+};
+use crate::gui::gpui::look;
+use crate::gui::icons::Icon;
 use crate::i18n;
-use crate::theme::{self, CELL_PAD, NOTE_GAP, gpui_windows as look};
+use crate::theme::{self, CELL_PAD, NOTE_GAP};
 use winremap::config::draft::{ConfigDraft, KeymapDraft, RuleDraft};
 use winremap::ime_indicator_settings::{
     IndicatorSettings, MAX_INDICATOR_DURATION_MS, MAX_INDICATOR_SIZE, MIN_INDICATOR_DURATION_MS,
@@ -121,9 +123,8 @@ impl Inputs {
 
 impl SettingsWindow {
     /// Performs what a header or footer button asked for (see
-    /// [`PendingAction`]). On egui these waited for the next frame; gpui
-    /// builds a drawing from the state as it is afterwards, so they run at
-    /// once.
+    /// [`PendingAction`]). Any of them may change the shape of what is
+    /// shown, so the boxes are made again afterwards.
     pub(super) fn act(&mut self, action: PendingAction, cx: &mut Context<Self>) {
         let path = crate::gui::active_config_path();
         self.state.apply(action, &path);
@@ -280,7 +281,7 @@ impl SettingsWindow {
         };
 
         let tree = div()
-            .w(px(look::NAV_WIDTH))
+            .w(px(theme::NAV_WIDTH))
             .flex_none()
             .h_full()
             .border_r_1()
@@ -314,7 +315,7 @@ impl SettingsWindow {
 
         let legend = shown.map(|_| {
             div()
-                .w(px(look::LEGEND_WIDTH))
+                .w(px(theme::LEGEND_WIDTH))
                 .flex_none()
                 .h_full()
                 .border_l_1()
@@ -675,7 +676,7 @@ impl SettingsWindow {
             &[
                 (texts.config_rule_input, Some(180.0)),
                 (texts.config_rule_output, None),
-                (texts.config_rule_comment, Some(look::EDIT_COMMENT_WIDTH)),
+                (texts.config_rule_comment, Some(theme::EDIT_COMMENT_WIDTH)),
             ],
             labels,
             cx,
@@ -718,7 +719,7 @@ impl SettingsWindow {
                     .child(edit_slot(Some(180.0)).child(input))
                     .child(edit_slot(None).child(output))
                     .child(
-                        edit_slot(Some(look::EDIT_COMMENT_WIDTH))
+                        edit_slot(Some(theme::EDIT_COMMENT_WIDTH))
                             .children((!comment.is_empty()).then(|| labels.text(comment))),
                     )
                     .child(row_delete(("rule-delete", i)).on_click(cx.listener(
@@ -758,13 +759,13 @@ impl SettingsWindow {
         let feedback = match check {
             Some(NotationCheck::Valid(reading)) => Some(
                 div()
-                    .text_size(px(look::FEEDBACK_TEXT))
+                    .text_size(px(theme::FEEDBACK_TEXT))
                     .text_color(theme.muted_foreground)
                     .child(labels.text(format!("\u{24d8} {reading}"))),
             ),
             Some(NotationCheck::Invalid(reason)) => Some(
                 div()
-                    .text_size(px(look::FEEDBACK_TEXT))
+                    .text_size(px(theme::FEEDBACK_TEXT))
                     .text_color(theme.warning)
                     .child(labels.text(format!("\u{26a0} {reason}"))),
             ),
@@ -1020,7 +1021,7 @@ impl SettingsWindow {
         setting_row(labels, label, key, cx)
             .child(
                 div()
-                    .w(px(look::SLIDER_WIDTH))
+                    .w(px(theme::SLIDER_WIDTH))
                     .mx_2()
                     .flex_none()
                     .child(Slider::new(&slider).accessibility_label(label.to_owned())),
@@ -1072,7 +1073,7 @@ impl SettingsWindow {
             ),
             None => cell.child(
                 div()
-                    .text_size(px(look::FEEDBACK_TEXT))
+                    .text_size(px(theme::FEEDBACK_TEXT))
                     .text_color(theme.warning)
                     .child(labels.text(format!(
                         "\u{26a0} {}",
@@ -1356,7 +1357,7 @@ fn key_names_help(id: &'static str) -> impl IntoElement {
                 .flex()
                 .flex_col()
                 .gap(px(f32::from(CELL_PAD) * 2.0))
-                .w(px(look::KEY_HELP_WIDTH))
+                .w(px(theme::KEY_HELP_WIDTH))
                 .child(
                     div()
                         .font_weight(FontWeight::BOLD)
@@ -1380,7 +1381,7 @@ fn key_names_help(id: &'static str) -> impl IntoElement {
             }
             list.child(
                 div()
-                    .text_size(px(look::FEEDBACK_TEXT))
+                    .text_size(px(theme::FEEDBACK_TEXT))
                     .child(labels.text(texts.config_keys_symbols_note)),
             )
         })

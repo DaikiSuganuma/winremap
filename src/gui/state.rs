@@ -13,8 +13,6 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use eframe::egui;
-
 use super::log;
 use crate::i18n;
 use winremap::config::draft::{self, FileStamp};
@@ -42,10 +40,6 @@ struct AppState {
     status: String,
     /// When this process started, formatted once for the status bar.
     started_at: String,
-    /// The running loop's context, used to wake it from the tray thread.
-    /// eframe paints hidden windows directly (egui Issue #5229), so the host
-    /// wakes even while it has nothing on screen.
-    wake_context: Option<egui::Context>,
 }
 
 fn state() -> MutexGuard<'static, AppState> {
@@ -124,18 +118,4 @@ pub(crate) fn choose_config_path(path: PathBuf) {
         log::emit(&i18n::remember_config_failed(&e.to_string()));
     }
     set_config_path(path);
-}
-
-/// The loop's context once it runs, `None` once it is gone.
-pub(super) fn set_wake_context(ctx: Option<egui::Context>) {
-    state().wake_context = ctx;
-}
-
-/// Asks the running loop for a frame, so a pending open is handled now
-/// rather than at the next poll. Nothing happens when no loop runs.
-pub(super) fn wake_gui() {
-    let ctx = state().wake_context.clone();
-    if let Some(ctx) = ctx {
-        ctx.request_repaint();
-    }
 }

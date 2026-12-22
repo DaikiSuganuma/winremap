@@ -12,9 +12,8 @@
 #   - with every window closed the process uses no CPU
 #   - both windows carry the app icon
 #
-# Not part of "all": the suite's other checks read the egui windows, which is
-# what a default build has. This one is run by name against a build made with
-# --features gpui-gui, and joins the suite when the default flips in G4.
+# The name is from when the windows moved to gpui and this build was opt-in
+# (v2.0 plan G1); it has been part of "all" since gpui became the only GUI.
 #
 # ASCII only on purpose. PowerShell 5.1 reads a BOM-less UTF-8 script as CP932,
 # so a Japanese literal here would arrive mangled.

@@ -1,4 +1,4 @@
-//! Win32 calls the GUI needs and egui does not expose (ADR 0038).
+//! Win32 calls the GUI needs and a GUI toolkit does not expose (ADR 0038).
 //!
 //! The GUI is otherwise `unsafe`-free; everything that needs a raw handle or a
 //! shell API lives here, which is why this file is on the unsafe allowlist
@@ -30,15 +30,15 @@ const ICON_ORDINAL: u16 = 1;
 
 /// Gives every window this thread owns the app icon.
 ///
-/// egui hands winit a single bitmap and winit installs it as `ICON_SMALL`
-/// only, leaving `ICON_BIG` unset — so Windows stretches one small bitmap
-/// wherever it wants a large icon, which is what made the title-bar and Task
-/// Manager icons look broken (ADR 0038). Loading per-size faces from the
-/// embedded .ico and setting both slots is the fix.
+/// The toolkit sets none, and one bitmap in `ICON_SMALL` alone would not do
+/// either: Windows stretches it wherever it wants a large icon, which is
+/// what once made the title-bar and Task Manager icons look broken
+/// (ADR 0038). Loading per-size faces from the embedded .ico and setting both
+/// slots is the fix.
 ///
 /// Enumerating the thread's windows rather than tracking handles keeps this
-/// independent of how many viewports exist: every eframe window lives on the
-/// GUI thread, and re-setting an icon a window already has is a no-op.
+/// independent of how many windows exist: every one lives on the GUI thread,
+/// and re-setting an icon a window already has is a no-op.
 pub fn set_window_icons() {
     // SAFETY: the callback only calls documented Win32 on the handle it is
     // given, and takes no state from us.
@@ -125,12 +125,12 @@ pub fn load_notification_icon(ordinal: u16) -> Option<isize> {
 
 /// The notification area's icon size **in real pixels**.
 ///
-/// The catch is that this process is `DPI_AWARENESS_UNAWARE` when the tray is
-/// built: winit only declares awareness when it creates the event loop, and
-/// that happens on the GUI thread after startup — so at this point every DPI
-/// query answers in 96 dpi terms. `SM_CXSMICON` reads 16 on a 150% display
-/// where the taskbar actually draws 24, and handing over a 16 px face just
-/// moves the blur from a downscale to an upscale (ADR 0081 measured both).
+/// The catch is that the thread building the tray may be answered in 96 dpi
+/// terms: whether and when the process becomes DPI-aware is the GUI toolkit's
+/// business, not something this code may assume. Unaware, `SM_CXSMICON` reads
+/// 16 on a 150% display where the taskbar actually draws 24, and handing over
+/// a 16 px face just moves the blur from a downscale to an upscale (ADR 0081
+/// measured both).
 ///
 /// `SetThreadDpiAwarenessContext` fixes that for the length of the query
 /// without touching the process or the GUI: it is scoped to this thread, and
@@ -197,9 +197,8 @@ pub fn open_folder(path: &Path) -> bool {
 
 /// Opens a URL in the default browser.
 ///
-/// eframe only follows `ui.hyperlink_to` when built with its `webbrowser`
-/// feature, which this build does not enable, so the link would silently do
-/// nothing. The shell already knows how to do this.
+/// Through the shell rather than through the toolkit: the shell already
+/// knows how, and the GUI then needs no browser-launching code of its own.
 pub fn open_url(url: &str) -> bool {
     shell_open(&HSTRING::from(url))
 }

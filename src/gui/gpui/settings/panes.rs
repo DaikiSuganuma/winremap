@@ -1,8 +1,7 @@
-//! What the settings window shows while it is not being edited, on gpui: the
+//! What the settings window shows while it is not being edited: the
 //! navigation tree, the breadcrumb, a keymap's targets and rules, the general
-//! settings, and the notation legend. The egui counterparts are `nav.rs`,
-//! `view.rs` and `help.rs`; what the rows *say* is computed by the functions
-//! those files share with this one.
+//! settings, and the notation legend. What the rows *say* is computed by
+//! `gui::config_window::rows`.
 
 use gpui::{
     App, Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px,
@@ -12,15 +11,16 @@ use gpui_component::{
     button::{Button, ButtonVariants as _},
 };
 
-use super::super::super::icons::Icon;
-use super::super::Selection;
-use super::super::nav::keymap_label;
-use super::super::view::{
+use super::SettingsWindow;
+use super::parts::{Labels, Tone, cell, icon, note, own_note, section, table, weak};
+use crate::gui::config_window::Selection;
+use crate::gui::config_window::labels::keymap_label;
+use crate::gui::config_window::rows::{
     SettingRow, ime_rows, macro_note_text, macro_rows, recorded_macro_text, rule_rows,
     shared_inputs,
 };
-use super::SettingsWindow;
-use super::parts::{Labels, Tone, cell, icon, note, own_note, section, table, weak};
+use crate::gui::gpui::look;
+use crate::gui::icons::Icon;
 use crate::i18n;
 use crate::theme::{self, CELL_PAD, NOTE_GAP, SECTION_TEXT};
 use winremap::config::comments::{ConfigComments, KeymapComments};
@@ -95,8 +95,8 @@ pub(super) fn nav_row(
     cx: &mut Context<SettingsWindow>,
 ) -> Stateful<Div> {
     let theme = cx.theme();
-    let selection_fill = theme::gpui_windows::sidebar_selection_fill(theme);
-    let hover_fill = theme::gpui_windows::sidebar_hover_fill(theme);
+    let selection_fill = look::sidebar_selection_fill(theme);
+    let hover_fill = look::sidebar_hover_fill(theme);
     div()
         .id(id)
         .role(Role::TreeItem)
@@ -446,7 +446,7 @@ pub(super) fn recorded_macro(labels: &Labels, cx: &App) -> Div {
                 .rounded(px(f32::from(theme::HIGHLIGHT_ROUNDING)))
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme::gpui_windows::highlight_fill(theme))
+                .bg(look::highlight_fill(theme))
                 .child(
                     div()
                         .font_weight(FontWeight::BOLD)

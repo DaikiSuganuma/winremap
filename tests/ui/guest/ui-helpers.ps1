@@ -147,7 +147,7 @@ function Click-Element($e) {
     Start-Sleep -Seconds 2
 }
 # InvokePattern where the element offers it, a real click where it does not
-# (egui's tree items expose no Invoke).
+# (not every clickable row offers Invoke).
 function Invoke-Element($e) {
     try {
         $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -202,7 +202,6 @@ function Invoke-MenuItem([int]$Id) {
     # asks for it, and answers that first question with the window alone
     # (measured 2026-12-22: the first FindAll found no check box that the
     # second one did). So the question is asked here, once, and thrown away.
-    # An egui window answers in full the first time; asking it costs nothing.
     foreach ($w in Get-AppWindows) { $null = $w.FindAll($desc, $any) }
     Start-Sleep -Seconds 1
     return $ok
