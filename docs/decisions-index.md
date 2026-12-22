@@ -35,7 +35,7 @@
 | [0027](v0.1/decisions/0027-windows-installer-inno-setup.md) | Windows インストーラーを Inno Setup で追加（ユーザー単位・管理者権限不要） | v0.1 | 承認 |
 | [0028](v0.1/decisions/0028-github-pages-help-site.md) | GitHub Pages によるヘルプサイト（手書き静的 HTML・Actions デプロイ） | v0.1 | 承認 |
 | [0029](v0.2/decisions/0029-attach-console-and-tray-log-window.md) | 起動時コンソールの廃止と、AttachConsole + トレイ「ログ表示」ウィンドウによるログ出力 | v0.2 | 承認（決定 1 は ADR 0068 が上書き） |
-| [0030](v0.2/decisions/0030-config-gui-framework-egui.md) | 設定 GUI のフレームワークに egui を採用する | v0.2 | 承認 |
+| [0030](v0.2/decisions/0030-config-gui-framework-egui.md) | 設定 GUI のフレームワークに egui を採用する | v0.2 | superseded by 0089 |
 | [0031](v0.2/decisions/0031-notify-module-unsafe-allowlist.md) | `src/notify.rs` を unsafe 隔離リストに追加する | v0.2 | 承認 |
 | [0032](v0.2/decisions/0032-log-window-hide-instead-of-close.md) | ログウィンドウは閉じずに隠す（winit イベントループの再作成不可への対応） | v0.2 | 承認 |
 | [0033](v0.2/decisions/0033-ime-status-across-input-threads.md) | IME 状態は前面アプリの入力スレッドすべてに問い合わせる | v0.2 | 承認 |
@@ -94,4 +94,4 @@
 | [0086](v1.1/decisions/0086-hook-decisions-as-a-pure-engine.md) | フックが 1 つのキーイベントで何をするかは、ライブラリの純粋な状態機械が決める | v1.1 | 承認 |
 | [0087](v1.1/decisions/0087-remove-answered-probes.md) | 問いに答え終えた調査プローブは `examples/` から消す | v1.1 | 承認 |
 | [0088](v1.1/decisions/0088-keep-the-eframe-fork.md) | eframe のフォークは持ち続け、egui のリリースごとに載せ替える手順を文書にする | v1.1 | 承認 |
-| [0089](v2.0/decisions/0089-gui-framework-gpui.md) | 設定 GUI とログウィンドウのフレームワークを egui から gpui に載せ替える | v2.0 | **提案**（IME の確認待ち） |
+| [0089](v2.0/decisions/0089-gui-framework-gpui.md) | 設定 GUI とログウィンドウのフレームワークを egui から gpui に載せ替える | v2.0 | 承認 |
