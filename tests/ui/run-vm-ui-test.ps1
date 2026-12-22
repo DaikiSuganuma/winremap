@@ -52,6 +52,8 @@
     .\run-vm-ui-test.ps1 -Check 05-remap-notepad -NoRevert
     .\run-vm-ui-test.ps1 -Check 01-settings-window,04-log-window
     .\run-vm-ui-test.ps1 -DumpUia
+    .\run-vm-ui-test.ps1 -Check 10-gpui-shell
+    .\run-vm-ui-test.ps1 -Check 00-cli-smoke,03-tray-actions,05-remap-notepad -Gpui
     .\run-vm-ui-test.ps1 -VmConfig test-vm.spare.json
 #>
 
@@ -74,6 +76,10 @@ param(
     # expose to UI Automation, so the names the checks look for can be read off
     # a machine instead of guessed. Run this after changing the GUI.
     [switch]$DumpUia,
+    # Builds every requested check with the `gpui-gui` feature (ADR 0090), to
+    # see how the suite fares against the gpui windows while they are being
+    # ported. A check marked Gpui in the table is built that way regardless.
+    [switch]$Gpui,
     # File name under this repository's .secrets (or a full path) naming the VM
     # to run against. The default is this suite's own guest, winremap-test.
     [string]$VmConfig = "test-vm.json"
@@ -164,32 +170,31 @@ function Reset-Guest {
 }
 
 function Build-Binary {
-    param([bool]$TestInject)
-    # Separate target dirs: both binaries can be needed in one run, and they
-    # would otherwise overwrite each other at target\release\winremap.exe.
+    param([bool]$TestInject, [bool]$GpuiGui = $false)
+    # Separate target dirs: every combination can be needed in one run, and
+    # they would otherwise overwrite each other at target\release\winremap.exe.
     #
     # Neither is the ordinary target\release, on purpose. A developer running
     # WinRemap from their own build holds that file open, and Windows will not
     # let cargo replace a running executable - the build then fails with
     # "access denied" and the suite looks broken while nothing is (2026-07-29).
     $targetDir = if ($TestInject) { "target\ui-test-inject" } else { "target\ui-release" }
+    $features = @()
+    if ($TestInject) { $features += "test-inject" }
+    if ($GpuiGui) { $features += "gpui-gui"; $targetDir += "-gpui" }
     $exe = Join-Path $repoRoot "$targetDir\release\winremap.exe"
     if ($SkipBuild) {
         if (-not (Test-Path $exe)) { throw "-SkipBuild was given but $exe does not exist" }
         return $exe
     }
-    $label = if ($TestInject) { "release + test-inject" } else { "release" }
+    $label = (@("release") + $features) -join " + "
     Write-Host "  building ($label)..." -ForegroundColor Gray
     Push-Location $repoRoot
     try {
         # Out-Host, not the pipeline: anything cargo writes to stdout would
         # otherwise be returned alongside the path this function yields.
-        if ($TestInject) {
-            cargo build --release --features test-inject --target-dir $targetDir | Out-Host
-        }
-        else {
-            cargo build --release --target-dir $targetDir | Out-Host
-        }
+        # An empty --features is accepted, which keeps this one command.
+        cargo build --release --features ($features -join ",") --target-dir $targetDir | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
     }
     finally { Pop-Location }
@@ -317,6 +322,10 @@ $checks = [ordered]@{
         # tree said nothing had arrived.
         Files = @("foreground-line-switched.png", "foreground-line-back.png")
     }
+    # The gpui build's GUI thread and its two windows (ADR 0089, v2.0 plan G1).
+    # Run by name: "all" is the suite for the default build, whose windows are
+    # still egui. It joins the suite when the default flips in G4.
+    "10-gpui-shell" = @{ Script = "10-gpui-shell.ps1"; Result = "10-gpui-shell.txt"; NeedsTray = $true; Gpui = $true }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
     # four conditions with an independent EVENT_SYSTEM_FOREGROUND client
@@ -380,7 +389,8 @@ function Invoke-Check {
     # .Contains, not .Key: StrictMode makes reading an absent key an error, so
     # every optional field has to be asked for before it is read.
     $inject = $check.Contains("NeedsInject") -and $check.NeedsInject
-    $exe = Build-Binary -TestInject $inject
+    $gpuiGui = $Gpui -or ($check.Contains("Gpui") -and $check.Gpui)
+    $exe = Build-Binary -TestInject $inject -GpuiGui $gpuiGui
     if (-not $NoRevert) { Reset-Guest }
     Copy-Payload -Exe $exe
     if ($check.NeedsTray -and -not (Set-TrayIconPromoted)) { return "SETUP FAILED" }
@@ -396,7 +406,12 @@ function Invoke-Check {
 # run by name. Left in $checks so it keeps working — a probe kept outside the
 # runner rots, and this one is the record of how the defect was cornered.
 $requested = @(
-    if ($Check -eq "all") { $checks.Keys | Where-Object { -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic) } }
+    if ($Check -eq "all") {
+        $checks.Keys | Where-Object {
+            -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic) -and
+            -not ($checks[$_].Contains("Gpui") -and $checks[$_].Gpui)
+        }
+    }
     else { $Check -split '[,\s]+' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } }
 )
 $unknown = @($requested | Where-Object { -not $checks.Contains($_) })

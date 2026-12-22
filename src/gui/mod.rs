@@ -27,7 +27,18 @@
 //!   second entry on the unsafe allowlist.
 
 pub mod config_window;
+// One of the two hosts owns the GUI thread's loop. gpui is opt-in while the
+// windows are ported to it (ADR 0090); the egui modules still compile in a
+// gpui build so that each one can be replaced on its own, but nothing in that
+// build reaches them.
+#[cfg(not(feature = "gpui-gui"))]
 mod egui_host;
+#[cfg(not(feature = "gpui-gui"))]
+use egui_host as host;
+#[cfg(feature = "gpui-gui")]
+mod gpui_host;
+#[cfg(feature = "gpui-gui")]
+use gpui_host as host;
 mod icons;
 pub mod log;
 mod state;
@@ -102,7 +113,7 @@ pub fn open_log() {
 /// open is handled now rather than at the next poll.
 fn ensure_loop() {
     if LOOP_RUNNING.load(Ordering::SeqCst) {
-        egui_host::wake();
+        host::wake();
         return;
     }
 
@@ -124,7 +135,7 @@ fn ensure_loop() {
 /// The GUI thread's whole life: the toolkit's loop, then the bookkeeping for
 /// a loop that is gone.
 fn run_gui_thread() {
-    egui_host::run_loop();
+    host::run_loop();
 
     // Only reached if the loop failed to start or died. Nothing may set
     // `LOOP_RUNNING` back to false while a loop is alive — a second

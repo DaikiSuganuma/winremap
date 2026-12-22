@@ -95,4 +95,5 @@
 | [0087](v1.1/decisions/0087-remove-answered-probes.md) | 問いに答え終えた調査プローブは `examples/` から消す | v1.1 | 承認 |
 | [0088](v1.1/decisions/0088-keep-the-eframe-fork.md) | eframe のフォークは持ち続け、egui のリリースごとに載せ替える手順を文書にする | v1.1 | 承認 |
 | [0089](v2.0/decisions/0089-gui-framework-gpui.md) | 設定 GUI とログウィンドウのフレームワークを egui から gpui に載せ替える | v2.0 | 承認 |
+| [0090](v2.0/decisions/0090-gpui-gui-feature.md) | gpui への移行の間、gpui 版の GUI を Cargo フィーチャー `gpui-gui` で切り替える | v2.0 | 承認 |
 | [0091](v2.0/decisions/0091-overlay-threads-stay-dpi-unaware.md) | オーバーレイを持つスレッドは DPI 非対応のコンテキストに固定する | v2.0 | 承認 |

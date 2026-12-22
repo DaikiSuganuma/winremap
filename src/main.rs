@@ -20,6 +20,11 @@
 mod cli;
 mod clock;
 mod cursor;
+// In a gpui build the egui windows are compiled but unreachable: they stay
+// until their gpui replacements land, one window at a time (ADR 0090). The
+// allowance is wider than a function on purpose and goes away with the
+// feature in G4 of the v2.0 plan.
+#[cfg_attr(feature = "gpui-gui", allow(dead_code))]
 mod gui;
 mod hook;
 mod i18n;
@@ -30,6 +35,9 @@ mod macro_record;
 mod notify;
 mod package;
 mod sender;
+// Same allowance as `gui` above, for the same reason: most of this file is
+// egui colours and spacing that a gpui build does not reach yet.
+#[cfg_attr(feature = "gpui-gui", allow(dead_code))]
 mod theme;
 mod thread_msg;
 mod tray;

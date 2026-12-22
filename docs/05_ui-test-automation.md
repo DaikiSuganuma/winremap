@@ -124,6 +124,8 @@ cd C:\Projects\GitHub\winremap\tests\ui
 
 表に載っていない検査が 1 つある。**`90-probe-foreground`（診断）** は、`06-foreground-line` が見つけた不具合が**どこで壊れているか**を切り分けるための道具である。同じ切り替えを 4 つの条件で行い、**別プロセスの独立した `EVENT_SYSTEM_FOREGROUND` クライアント**（`foreground-listener.ps1`）と WinRemap の記録を突き合わせる。`-Check 90-probe-foreground` と名指ししたときだけ動き、**`all` には入らない** — 新しい退行を見張る検査ではなく、既知の不具合を追い込む道具だからである。**残してあるのは、追い込み方そのものが記録だからである。**
 
+表に載っていない検査がもう 1 つある。**`10-gpui-shell`（v2.0 の移行中）** は、`--features gpui-gui` でビルドした gpui 版の GUI スレッドを見る（[ADR 0090](v2.0/decisions/0090-gpui-gui-feature.md)）。トレイから設定とログの 2 窓が開く・二度押しても 1 枚・閉じてもプロセスが残る・開き直せる・窓が無い間 CPU を使わない・両方の窓にアイコンが付く、の 24 チェック。**窓の中身は読まない**（中身が入るのは v2.0 開発計画の G2・G3）。`-Check 10-gpui-shell` と名指ししたときだけ動き、`all` には入らない — `all` は既定のビルド（egui の窓）を読む検査の集まりだからで、既定が gpui に替わる G4 で一覧に入れる。ほかの検査を gpui 版に対して走らせるには `-Gpui` を付ける（例: `-Check 00-cli-smoke,03-tray-actions,05-remap-notepad -Gpui`）。
+
 `00-log-view`・`05-remap-notepad`・`06-foreground-line` は **test-inject ビルド**で動く（§8）。`00-log-view` は**両モードのスクリーンショットを `%TEMP%\winremap-log-view-*.png` に残す**。読みやすさは表明で確かめられないので、そこは人が見る。
 
 各検査は結果ファイル（`%TEMP%\winremap-<検査名>.txt`）に `CHECK` 行・`RESULT` 行・採取したツリーを残す。**判定はその集計行が正**で、ランナーはそれを読むだけである。vmrun はゲストの標準出力を持ち帰らないので、ファイルに残さない検査は「黙って死んだ」と「そもそも走らなかった」の区別が付かない。
