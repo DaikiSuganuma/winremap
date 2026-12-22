@@ -1,0 +1,23 @@
+# The gpui feasibility probe (docs/v1.1/notes/20261222_gpui-migration-plan.md).
+# Not part of WinRemap's build: it has its own lockfile and is only ever built
+# from this folder. The versions are exact because gpui is pre-1.0 and
+# gpui-component pins `gpui = "=0.3.0"` itself.
+[package]
+name = "gpui-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+futures = "0.3.34"
+gpui = "=0.3.0"
+gpui-component = "=1.1.0"
+gpui_platform = "=0.3.0"
+
+# Same as WinRemap's release profile, so the exe size is comparable.
+[profile.release]
+lto = "thin"
+strip = true
+
+# Keeps cargo from looking for a workspace in the repository root.
+[workspace]
