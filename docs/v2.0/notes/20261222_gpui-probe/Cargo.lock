@@ -1817,6 +1817,7 @@ dependencies = [
  "gpui",
  "gpui-component",
  "gpui_platform",
+ "log",
 ]
 
 [[package]]

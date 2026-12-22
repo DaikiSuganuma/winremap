@@ -40,6 +40,23 @@ fn log(line: &str) {
     }
 }
 
+/// Routes gpui's own `log` output into probe.log, so the record shows which
+/// adapter and Direct3D feature level the renderer ended up on — the thing to
+/// read after a run inside a VM.
+struct FileLogger;
+
+impl log::Log for FileLogger {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Info
+    }
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            log(&format!("gpui {}: {}", record.level(), record.args()));
+        }
+    }
+    fn flush(&self) {}
+}
+
 struct Settings {
     enabled: bool,
     name: Entity<InputState>,
@@ -252,6 +269,7 @@ fn main() {
     let _ = std::fs::remove_file("probe.log");
     let _ = std::fs::remove_file("cmd.txt");
     std::panic::set_hook(Box::new(|info| log(&format!("PANIC: {info}"))));
+    let _ = log::set_logger(&FileLogger).map(|()| log::set_max_level(log::LevelFilter::Info));
     log("main thread: start");
     let (tx, rx) = mpsc::unbounded::<String>();
     // WinRemap keeps the main thread for the hook's message loop, so the GUI

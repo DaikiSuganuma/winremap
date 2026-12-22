@@ -104,7 +104,7 @@ switch ($Step) {
         Get-Wins | Format-Table Tid, Vis, Class, Title -AutoSize | Out-String
     }
     'invoke' {
-        # $Arg = "<window title>|<element name>" — presses a control the way the UI tests do.
+        # $Arg = "<window title>|<element name>" - presses a control the way the UI tests do.
         $t, $n = $Arg -split '\|', 2
         $w = Find-Win $t; if (-not $w) { "no window like $t"; break }
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($w.Hwnd)
