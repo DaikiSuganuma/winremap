@@ -328,6 +328,15 @@ $checks = [ordered]@{
         Diagnostic = $true
         Files      = @("settings-general.png", "settings-keymap.png", "settings-edit-keymap.png", "settings-edit-general.png")
     }
+    # Not a check: leaves the settings window open in edit mode, in Japanese,
+    # for a person to type into with the IME. Run it by name. LeaveRunning
+    # keeps the guest as the script left it: the usual revert afterwards would
+    # take the window away before anyone reached it.
+    "92-ime-manual" = @{ Script = "ime-manual-setup.ps1"; Result = "92-ime-manual.txt"; NeedsTray = $true
+        Diagnostic   = $true
+        LeaveRunning = $true
+        Files      = @("ime-manual.png")
+    }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
     # four conditions with an independent EVENT_SYSTEM_FOREGROUND client
@@ -428,7 +437,13 @@ foreach ($name in $requested) {
     $results[$name] = $verdict
 }
 
-if (-not $NoRevert) {
+# A check that sets the guest up for a person asks for it to be left alone;
+# the next run reverts it.
+$leave = @($requested | Where-Object { $checks[$_].Contains("LeaveRunning") -and $checks[$_].LeaveRunning }).Count -gt 0
+if ($leave) {
+    Write-Host "`nleaving the guest running, as the check asked" -ForegroundColor Yellow
+}
+elseif (-not $NoRevert) {
     # Leaves no resident WinRemap or global hook behind in the guest.
     Write-Host "`ncleaning up..." -ForegroundColor Gray
     Invoke-VmrunHost revertToSnapshot $script:vm.VmxPath $Snapshot | Out-Null
