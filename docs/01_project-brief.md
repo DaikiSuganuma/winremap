@@ -236,7 +236,7 @@ winremap/
 ├── docs/
 │   ├── 01_project-brief.md … 06_icon-assets.md   # アプリ全体の文書（README.md が索引）
 │   ├── decisions-index.md      # ADR の通し索引
-│   └── v0.1/ … v1.1/           # 版ごとの開発計画・受け入れ・decisions/・notes/
+│   └── v0.1/ … v2.0/           # 版ごとの開発計画・受け入れ・decisions/・notes/
 ├── examples/                   # サンプル設定（minimal / emacs / personal-ja）、registry/、道具 2 本（app_icons / msix_assets）
 ├── installer/                  # Inno Setup
 ├── packaging/                  # winget / scoop / msix
