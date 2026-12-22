@@ -100,6 +100,81 @@ Check "discard-keeps-app" (Alive) "winremap is still running"
 Check "discard-keeps-file" ((File-Text) -eq $before) "the file is what it was"
 
 Say ""
+Say "=== the draft's other controls ==="
+function Count-Type($type) {
+    $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $type)
+    return @((Window).FindAll($desc, $c)).Count
+}
+function Boxes {
+    $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $editType)
+    return @((Window).FindAll($desc, $c))
+}
+$treeType = [System.Windows.Automation.ControlType]::TreeItem
+Open-Settings | Out-Null
+Show-Keymap "notepad" | Out-Null
+Press "Edit" | Out-Null
+$rows = Count-Type $treeType
+Press "Add keymap" | Out-Null
+Check "keymap-added" ((Count-Type $treeType) -eq ($rows + 1)) "Add keymap puts one more row in the tree"
+Press "Delete keymap" | Out-Null
+Check "keymap-deleted" ((Count-Type $treeType) -eq $rows) "Delete keymap takes the selected one out again"
+
+# Nothing is brought to the front during the countdown, so the app in front
+# is winremap itself - not a useful entry, but a new row all the same.
+$had = (Boxes).Count
+Press "Capture the foreground app" | Out-Null
+Start-Sleep -Seconds 5
+Check "capture-adds-row" ((Boxes).Count -eq ($had + 1)) ("boxes: $had before, $((Boxes).Count) after the countdown")
+
+# The rule's input box: name, the two applications, then this one.
+$boxes = Boxes
+if ($boxes.Count -ge 4) {
+    Focus-Window (Window) | Out-Null
+    Click-Element $boxes[3]
+    [Nat]::Key(0x23)
+    [Nat]::Key(0x32)
+    Start-Sleep -Seconds 1
+}
+$warn = [string][char]0x26A0
+$warned = @(Get-Texts (Window) | Where-Object { $_.StartsWith($warn) })
+Check "bad-notation-warned" ($warned.Count -ge 1) ("C-h2 is not a key: " + ($warned.Count) + " warning line(s)")
+Press "Save" | Out-Null
+Start-Sleep -Seconds 1
+Check "bad-save-refused" ((Has "Save") -and ((File-Text) -eq $before)) "saving a draft that does not parse keeps edit mode and the file"
+Press "Revert" | Out-Null
+
+Say ""
+Say "=== the file changed underneath ==="
+Press "Edit" | Out-Null
+Press "Target all applications" | Out-Null
+Add-Content $config "# touched from outside"
+Press "Save" | Out-Null
+Start-Sleep -Seconds 1
+Check "outside-change-asks" ((Has "Overwrite") -and (Has "Re-read (discard edits)")) "Save does not overwrite an outside edit silently"
+Press "Re-read (discard edits)" | Out-Null
+Check "reread-restarts-draft" ((Has "Save") -and -not (Has "Overwrite") -and (Has "Target all applications")) "Re-read starts the draft again from the file"
+Check "outside-change-kept" ((File-Text) -match 'touched from outside') "the outside edit is still in the file"
+Press "Revert" | Out-Null
+
+Say ""
+Say "=== a slider ==="
+Press "General" | Out-Null
+Press "Edit" | Out-Null
+$sliderType = [System.Windows.Automation.ControlType]::Slider
+$c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $sliderType)
+$sliders = @((Window).FindAll($desc, $c))
+Check "slider-present" ($sliders.Count -ge 1) ("$($sliders.Count) slider(s) on the general page")
+if ($sliders.Count) {
+    # A click in the middle of the track: about half of the range.
+    Focus-Window (Window) | Out-Null
+    Click-Element $sliders[0]
+}
+Press "Save" | Out-Null
+Start-Sleep -Seconds 2
+$delay = [regex]::Match((File-Text), 'delay_ms\s*=\s*(\d+)')
+Check "slider-saved" ($delay.Success -and [int]$delay.Groups[1].Value -gt 0) ("the file says: " + $delay.Value)
+
+Say ""
 Say "=== type, then save ==="
 Check "settings-reopens" (Open-Settings) "tray menu -> invoke 1003"
 Show-Keymap "notepad" | Out-Null
