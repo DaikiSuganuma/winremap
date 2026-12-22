@@ -220,7 +220,7 @@ pub(super) fn edit_list_ui(ui: &mut egui::Ui, selection: &mut Selection, draft: 
 }
 
 /// List label for a draft keymap; mirrors `keymap_label` for compiled ones.
-fn keymap_draft_label(keymap: &KeymapDraft) -> String {
+pub(super) fn keymap_draft_label(keymap: &KeymapDraft) -> String {
     let texts = i18n::t();
     if !keymap.name.is_empty() {
         return keymap.name.clone();

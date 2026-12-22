@@ -27,12 +27,13 @@ use std::sync::atomic::Ordering;
 use futures_channel::mpsc;
 use futures_util::StreamExt as _;
 use gpui::{
-    AnyWindowHandle, App, Bounds, Context, Pixels, QuitMode, Render, Size, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, div, prelude::*, px, size,
+    AnyWindowHandle, App, Bounds, Pixels, QuitMode, Size, TitlebarOptions, WindowBounds,
+    WindowOptions, prelude::*, px, size,
 };
 
 use gpui_component::{Root, Theme};
 
+use super::config_window::SettingsWindow;
 use super::log_window::LogWindow;
 use super::{CONFIG_OPEN, FOCUS_CONFIG, log, win32};
 use crate::i18n;
@@ -208,7 +209,7 @@ fn open_window(which: Which, open: &Shared, cx: &mut App) {
             })
             .detach();
         let content: gpui::AnyView = match which {
-            Which::Config => cx.new(|_| Placeholder).into(),
+            Which::Config => cx.new(|cx| SettingsWindow::new(window, cx)).into(),
             Which::Log => cx.new(LogWindow::new).into(),
         };
         // Every gpui-component window is rooted in one of these: it is where
@@ -252,14 +253,4 @@ fn fit_to_screen(wanted: Size<Pixels>, cx: &App) -> Size<Pixels> {
         wanted.width.min(room.width - margin),
         wanted.height.min(room.height - margin),
     )
-}
-
-/// What the settings window shows until its contents are ported (v2.0 plan
-/// G3).
-struct Placeholder;
-
-impl Render for Placeholder {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
-    }
 }

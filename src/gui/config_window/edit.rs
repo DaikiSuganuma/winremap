@@ -224,7 +224,7 @@ fn keymap_edit_ui(
 
 /// What a key-notation field's feedback line says (screen design §6.1–6.2):
 /// the reading of a valid value, the reason for an invalid one.
-enum NotationCheck {
+pub(super) enum NotationCheck {
     Valid(String),
     Invalid(String),
 }
@@ -242,7 +242,7 @@ pub(super) enum Notation {
     ChordList,
 }
 
-fn check_notation(kind: Notation, text: &str) -> Option<NotationCheck> {
+pub(super) fn check_notation(kind: Notation, text: &str) -> Option<NotationCheck> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         // A row still being typed; the save-time validation still gates.

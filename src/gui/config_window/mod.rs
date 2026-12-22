@@ -23,6 +23,8 @@ mod edit;
 mod edit_general;
 mod help;
 mod nav;
+#[cfg(feature = "gpui-gui")]
+mod settings_view;
 mod view;
 mod widgets;
 
@@ -37,6 +39,8 @@ use crate::theme;
 use address_bar::FileList;
 use help::notation_help_ui;
 use nav::breadcrumb_ui;
+#[cfg(feature = "gpui-gui")]
+pub use settings_view::SettingsWindow;
 use view::{general_ui, keymap_ui};
 use winremap::config::comments::ConfigComments;
 use winremap::config::draft::{self, ConfigDraft};

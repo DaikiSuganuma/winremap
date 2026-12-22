@@ -326,6 +326,14 @@ $checks = [ordered]@{
     # Run by name: "all" is the suite for the default build, whose windows are
     # still egui. It joins the suite when the default flips in G4.
     "10-gpui-shell" = @{ Script = "10-gpui-shell.ps1"; Result = "10-gpui-shell.txt"; NeedsTray = $true; Gpui = $true }
+    "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true; Gpui = $true }
+    # Not a check: four photographs of the settings window, of whichever build
+    # is sent (add -Gpui for the gpui one). Whether a window reads well is
+    # something no assertion covers. Run it by name.
+    "91-settings-shots" = @{ Script = "settings-shots.ps1"; Result = "91-settings-shots.txt"; NeedsTray = $true
+        Diagnostic = $true
+        Files      = @("settings-general.png", "settings-keymap.png", "settings-edit-keymap.png", "settings-edit-general.png")
+    }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
     # four conditions with an independent EVENT_SYSTEM_FOREGROUND client

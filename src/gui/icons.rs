@@ -87,6 +87,37 @@ impl Icon {
         }
     }
 
+    /// The drawing itself, for the gpui windows: gpui draws SVG, so they need
+    /// no rasterized copy and take the colour of the text around them.
+    #[cfg(feature = "gpui-gui")]
+    pub fn svg(self) -> &'static [u8] {
+        match self {
+            Icon::Apps => include_bytes!("../../assets/icons/window-stack.svg"),
+            Icon::Exclude => include_bytes!("../../assets/icons/slash-circle.svg"),
+            Icon::Rules => include_bytes!("../../assets/icons/arrow-left-right.svg"),
+            Icon::Macro => include_bytes!("../../assets/icons/lightning-charge.svg"),
+            Icon::Ime => include_bytes!("../../assets/icons/translate.svg"),
+            Icon::Notation => include_bytes!("../../assets/icons/question-circle.svg"),
+            Icon::External => include_bytes!("../../assets/icons/box-arrow-up-right.svg"),
+            Icon::Link => include_bytes!("../../assets/icons/link-45deg.svg"),
+            Icon::Reload => include_bytes!("../../assets/icons/arrow-clockwise.svg"),
+            Icon::Clear => include_bytes!("../../assets/icons/trash.svg"),
+            Icon::Copy => include_bytes!("../../assets/icons/clipboard.svg"),
+            Icon::Folder => include_bytes!("../../assets/icons/folder.svg"),
+            Icon::Gear => include_bytes!("../../assets/icons/gear.svg"),
+            Icon::Keyboard => include_bytes!("../../assets/icons/keyboard.svg"),
+            Icon::Pencil => include_bytes!("../../assets/icons/pencil.svg"),
+            Icon::Floppy => include_bytes!("../../assets/icons/floppy.svg"),
+            Icon::Revert => include_bytes!("../../assets/icons/arrow-counterclockwise.svg"),
+            Icon::Plus => include_bytes!("../../assets/icons/plus.svg"),
+            Icon::Dash => include_bytes!("../../assets/icons/dash.svg"),
+            Icon::ArrowUp => include_bytes!("../../assets/icons/arrow-up.svg"),
+            Icon::ArrowDown => include_bytes!("../../assets/icons/arrow-down.svg"),
+            Icon::Close => include_bytes!("../../assets/icons/x.svg"),
+            Icon::Hourglass => include_bytes!("../../assets/icons/hourglass.svg"),
+        }
+    }
+
     fn pixels(self) -> &'static [u8] {
         match self {
             Icon::Apps => include_bytes!(concat!(env!("OUT_DIR"), "/ui-window-stack.rgba")),
