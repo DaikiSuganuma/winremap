@@ -19,7 +19,7 @@ src/gui/win32.rs                 # ADR 0038, ADR 0080, ADR 0081: window icons, s
 src/clock.rs                     # ADR 0041: local time for the log's session banners
 src/macro_record/banner.rs       # ADR 0044: the recording/replay banner (its thread messaging moved to thread_msg.rs, ADR 0085)
 src/keyname.rs                   # ADR 0058: the character a key prints, for the log
-src/thread_msg.rs                # ADR 0085: thread messages and thread timers for the feature threads
+src/thread_msg.rs                # ADR 0085: thread messages and thread timers for the feature threads; ADR 0091: their DPI context
 src/package.rs                   # ADR 0061: MSIX package detection
 src/layout.rs                    # ADR 0063: reading the keyboard layout
 src/cursor/mod.rs                # ADR 0067, ADR 0073: the session's cursor table — install, restore, crash paths (split: ADR 0084)

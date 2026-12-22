@@ -240,6 +240,14 @@ pub fn request_open() {
     FOCUS_REQUESTED.store(true, Ordering::SeqCst);
 }
 
+/// Whether the window was asked to come to the front since the last call. The
+/// egui window reads the flag on its own frame; the gpui host has no frames to
+/// read it on and asks here instead.
+#[cfg(feature = "gpui-gui")]
+pub(super) fn take_focus_request() -> bool {
+    FOCUS_REQUESTED.swap(false, Ordering::SeqCst)
+}
+
 /// How many keymaps the running table holds, for the line above. Zero before
 /// the first load, which is a state the window can be opened in.
 fn keymap_count() -> usize {

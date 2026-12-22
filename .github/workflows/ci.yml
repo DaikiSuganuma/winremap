@@ -32,6 +32,17 @@ jobs:
         run: cargo clippy --all-targets --features test-inject -- -D warnings
       - name: Test (test-inject)
         run: cargo test --features test-inject
+      # The gpui GUI is opt-in while the windows are ported (ADR 0090). Same
+      # reason as test-inject: a build nothing ships is a build nothing checks.
+      # The release build is here because gpui compiles its shaders with the
+      # Windows SDK's fxc.exe, and a release build is the one that cannot do
+      # without it.
+      - name: Clippy (gpui-gui)
+        run: cargo clippy --all-targets --features gpui-gui -- -D warnings
+      - name: Test (gpui-gui)
+        run: cargo test --features gpui-gui
+      - name: Build (release, gpui-gui)
+        run: cargo build --release --features gpui-gui
       # site/ is committed but generated (ADR 0066). Without this, an edit to
       # site-src/ that was never built would ship the old pages, and an edit
       # made directly in site/ would look like it worked until the next build
