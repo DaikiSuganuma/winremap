@@ -198,6 +198,13 @@ function Invoke-MenuItem([int]$Id) {
     $ok = ($LASTEXITCODE -eq 0)
     if (-not $ok) { Say ("  invoke $Id failed: " + ($out.Trim() -replace "\r?\n", " / ")) }
     Start-Sleep -Seconds 3
+    # A gpui window builds its accessibility tree the first time something
+    # asks for it, and answers that first question with the window alone
+    # (measured 2026-12-22: the first FindAll found no check box that the
+    # second one did). So the question is asked here, once, and thrown away.
+    # An egui window answers in full the first time; asking it costs nothing.
+    foreach ($w in Get-AppWindows) { $null = $w.FindAll($desc, $any) }
+    Start-Sleep -Seconds 1
     return $ok
 }
 function Open-Settings { return (Invoke-MenuItem 1003) }
