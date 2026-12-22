@@ -25,7 +25,14 @@ test-inject = []
 # Default OFF while the windows are being ported (v2.0 plan G1-G3): a build
 # without it is the egui GUI, unchanged. G4 swaps the default and deletes this
 # feature together with eframe.
-gpui-gui = ["dep:gpui", "dep:gpui_platform", "dep:futures-channel", "dep:futures-util"]
+gpui-gui = [
+    "dep:gpui",
+    "dep:gpui-component",
+    "dep:gpui-kit-assets",
+    "dep:gpui_platform",
+    "dep:futures-channel",
+    "dep:futures-util",
+]
 
 [dependencies]
 anyhow = "1"
@@ -38,6 +45,12 @@ futures-util = { version = "0.3.34", optional = true, default-features = false, 
 # Exact versions: gpui is pre-1.0 and says its releases break APIs, so moving
 # to a new one is a decision, not something `cargo update` does (ADR 0089).
 gpui = { version = "=0.3.0", optional = true }
+# The widgets gpui itself does not have: check boxes, buttons, scroll bars,
+# text inputs (ADR 0092). Pins gpui to the same exact version itself.
+gpui-component = { version = "=1.1.0", optional = true }
+# The icons those widgets draw themselves with — a check box's tick is one.
+# Part of gpui-component's own tree; named here only to hand it to gpui.
+gpui-kit-assets = { version = "=1.1.0", optional = true }
 gpui_platform = { version = "=0.3.0", optional = true }
 notify = "8.2.0"
 serde = { version = "1", features = ["derive"] }

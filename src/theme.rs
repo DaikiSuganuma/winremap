@@ -277,6 +277,48 @@ pub fn highlight_stroke(visuals: &egui::Visuals) -> egui::Stroke {
     visuals.widgets.noninteractive.bg_stroke
 }
 
+// ---- The gpui windows ----------------------------------------------------
+
+/// What the gpui windows draw with (ADR 0089). Sizes that both stacks share
+/// are the constants above; this holds what only gpui needs and the colours,
+/// which come from gpui-component's theme the way egui's come from `Visuals`
+/// — following the system light/dark setting, never a fixed RGB value.
+#[cfg(feature = "gpui-gui")]
+pub mod gpui_windows {
+    use gpui::{FontWeight, Hsla};
+    use gpui_component::Theme;
+
+    /// What a window leaves free of the screen when the screen is too small
+    /// for its usual size: room for its own title bar and for the taskbar.
+    pub const SCREEN_MARGIN: f32 = 96.0;
+
+    /// Height of one line of the log. Fixed, because the list lays every row
+    /// out from the measurement of one: a row that came out taller would push
+    /// everything below it out of place.
+    pub const LOG_ROW_HEIGHT: f32 = 20.0;
+
+    /// Weight of the lines the user caused and of the session banner. The
+    /// theme has no tone louder than its ordinary text, so the landmarks
+    /// people scroll to are told apart by weight instead.
+    pub const LOG_LANDMARK_WEIGHT: FontWeight = FontWeight::SEMIBOLD;
+
+    /// Fill for a header or footer band: the text colour, mostly transparent,
+    /// over the window background — the same tone the egui bands mix.
+    pub fn chrome_fill(theme: &Theme) -> Hsla {
+        theme.foreground.opacity(super::CHROME_FILL_LERP)
+    }
+
+    /// The log's time column, and the mechanics under a decision.
+    pub fn log_weak_text(theme: &Theme) -> Hsla {
+        theme.muted_foreground
+    }
+
+    /// A decision line, and the landmarks (which differ by weight).
+    pub fn log_text(theme: &Theme) -> Hsla {
+        theme.foreground
+    }
+}
+
 // ---- Overlay panels (Win32/GDI) -----------------------------------------
 
 // The macro-recording banner (`macro_record/banner.rs`) and the IME

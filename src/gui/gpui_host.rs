@@ -16,8 +16,8 @@
 //!
 //! Still no `unsafe` in this file (invariant 3).
 //!
-//! The windows are empty for now: the log arrives in G2 and the settings in
-//! G3 of the v2.0 plan.
+//! The settings window is empty for now: its contents arrive in G3 of the
+//! v2.0 plan. The log window is `log_window.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -27,10 +27,13 @@ use std::sync::atomic::Ordering;
 use futures_channel::mpsc;
 use futures_util::StreamExt as _;
 use gpui::{
-    AnyWindowHandle, App, Bounds, Context, QuitMode, Render, TitlebarOptions, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, size,
+    AnyWindowHandle, App, Bounds, Context, Pixels, QuitMode, Render, Size, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 
+use gpui_component::{Root, Theme};
+
+use super::log_window::LogWindow;
 use super::{CONFIG_OPEN, FOCUS_CONFIG, log, win32};
 use crate::i18n;
 use crate::theme;
@@ -88,10 +91,15 @@ pub(super) fn run_loop() {
     }
 
     gpui_platform::application()
+        // gpui-component's widgets draw their own marks from these — without
+        // them a ticked check box is a filled square with no tick in it.
+        .with_assets(gpui_kit_assets::Assets)
         // Closing the last window must not end the loop: it could never be
         // started again in this process (ADR 0032).
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx: &mut App| {
+            // Registers the widgets' theme and key bindings (ADR 0092).
+            gpui_component::init(cx);
             let open = Shared::default();
 
             // The title bar's close button, Alt+F4 — every way a window goes
@@ -181,7 +189,7 @@ fn open_window(which: Which, open: &Shared, cx: &mut App) {
         // (owner decision 2026-07-21).
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(width), px(height)),
+            fit_to_screen(size(px(width), px(height)), cx),
             cx,
         ))),
         titlebar: Some(TitlebarOptions {
@@ -190,7 +198,23 @@ fn open_window(which: Which, open: &Shared, cx: &mut App) {
         }),
         ..Default::default()
     };
-    let opening = cx.open_window(options, |_window, cx| cx.new(|_| Placeholder));
+    let opening = cx.open_window(options, move |window, cx| {
+        // Light or dark with the system, now and when the setting changes
+        // while the window is up.
+        Theme::sync_system_appearance(Some(window), cx);
+        window
+            .observe_window_appearance(|window, cx| {
+                Theme::sync_system_appearance(Some(window), cx);
+            })
+            .detach();
+        let content: gpui::AnyView = match which {
+            Which::Config => cx.new(|_| Placeholder).into(),
+            Which::Log => cx.new(LogWindow::new).into(),
+        };
+        // Every gpui-component window is rooted in one of these: it is where
+        // the widgets' tooltips and popups are drawn.
+        cx.new(|cx| Root::new(content, window, cx))
+    });
     let open = open.clone();
     cx.spawn(async move |cx| match opening.await {
         Ok(window) => {
@@ -215,7 +239,23 @@ fn open_window(which: Which, open: &Shared, cx: &mut App) {
     .detach();
 }
 
-/// What both windows show until their contents are ported (v2.0 plan G2, G3).
+/// The wanted size, or as much of it as the primary display has room for. A
+/// window taller than a small screen would otherwise be centred with its
+/// title bar above the top edge, where it cannot be reached to move it.
+fn fit_to_screen(wanted: Size<Pixels>, cx: &App) -> Size<Pixels> {
+    let Some(display) = cx.primary_display() else {
+        return wanted;
+    };
+    let room = display.bounds().size;
+    let margin = px(theme::gpui_windows::SCREEN_MARGIN);
+    size(
+        wanted.width.min(room.width - margin),
+        wanted.height.min(room.height - margin),
+    )
+}
+
+/// What the settings window shows until its contents are ported (v2.0 plan
+/// G3).
 struct Placeholder;
 
 impl Render for Placeholder {

@@ -6,8 +6,8 @@
 //! it again simply declares it again on the next frame.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use eframe::egui;
@@ -57,6 +57,11 @@ static FOLLOW_TAIL: AtomicBool = AtomicBool::new(true);
 /// makes it useful when something has just gone wrong.
 static DETAILED: AtomicBool = AtomicBool::new(false);
 
+/// Goes up every time the buffer changes. The gpui window compares it with
+/// the value it last drew, which is how it knows there is something new
+/// without taking the buffer's lock on every tick.
+static REVISION: AtomicU64 = AtomicU64::new(0);
+
 /// The startup banner. Kept because the buffer is emptied every time the
 /// window closes, and "when did this session start" has to survive that.
 static SESSION_START: OnceLock<String> = OnceLock::new();
@@ -88,8 +93,8 @@ fn note(text: String) -> Line {
     Line {
         kind: Kind::Note,
         tag: "",
-        at: String::new(),
-        text,
+        at: "".into(),
+        text: text.into(),
     }
 }
 
@@ -98,8 +103,12 @@ struct Line {
     /// The gutter tag, already localized. Empty for notes.
     tag: &'static str,
     /// `HH:MM:SS.mmm`. Empty for notes, which carry their own stamp or none.
-    at: String,
-    text: String,
+    ///
+    /// Shared rather than owned, like the text: the gpui window draws from a
+    /// copy of the visible lines, and a copy of twenty thousand lines should
+    /// cost twenty thousand reference counts, not as many allocations.
+    at: Arc<str>,
+    text: Arc<str>,
 }
 
 fn buffer() -> &'static Mutex<VecDeque<Line>> {
@@ -147,12 +156,7 @@ pub fn emit(text: &str) {
 /// printing them again would double them in a terminal.
 pub fn push(text: &str) {
     for part in text.split('\n') {
-        store(Line {
-            kind: Kind::Note,
-            tag: "",
-            at: String::new(),
-            text: part.to_owned(),
-        });
+        store(note(part.to_owned()));
     }
 }
 
@@ -179,16 +183,16 @@ pub fn tagged(kind: Kind, tag: &'static str, text: &str) {
 fn record(kind: Kind, tag: &'static str, text: &str) {
     // Notes carry their own stamp or none, and asking the clock costs a
     // Win32 call, so it is only made for the lines that show one.
-    let at = match kind {
-        Kind::Note => String::new(),
-        _ => crate::clock::local_time_of_day(),
+    let at: Arc<str> = match kind {
+        Kind::Note => "".into(),
+        _ => crate::clock::local_time_of_day().into(),
     };
     for part in text.split('\n') {
         let line = Line {
             kind,
             tag,
             at: at.clone(),
-            text: part.to_owned(),
+            text: part.into(),
         };
         // Formatted by the same function the clipboard uses, so a terminal
         // transcript and a pasted one are the same text.
@@ -211,6 +215,7 @@ fn store(line: Line) {
             lines.pop_front();
         }
         lines.push_back(line);
+        REVISION.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -234,6 +239,7 @@ pub fn request_open() {
             // did (owner decision, v0.5 plan §4 item 5).
             lines.push_back(note(config));
             lines.push_back(note(i18n::t().log_window_hint.to_owned()));
+            REVISION.fetch_add(1, Ordering::Relaxed);
         }
         hook::set_debug(true);
     }
@@ -271,6 +277,129 @@ pub fn on_closed() {
     hook::set_debug(CLI_DEBUG.load(Ordering::Relaxed));
     if let Ok(mut lines) = buffer().lock() {
         lines.clear();
+    }
+}
+
+// ---- What the window's controls do --------------------------------------
+//
+// Both windows — egui's below, gpui's in `log_window.rs` — call these, so a
+// control does the same thing and leaves the same line whichever one drew it.
+
+/// The "follow newest" checkbox.
+fn set_follow_tail(on: bool) {
+    FOLLOW_TAIL.store(on, Ordering::Relaxed);
+    // Logged like any other control: the answer to "why did the log stop
+    // moving" is a line in the log itself (owner request 2026-07-29).
+    action(&i18n::action_toggled(i18n::t().log_window_follow, on));
+}
+
+/// The "every event" checkbox.
+fn set_detailed(on: bool) {
+    DETAILED.store(on, Ordering::Relaxed);
+    action(&i18n::action_toggled(i18n::t().log_window_detailed, on));
+}
+
+/// The "clear" button.
+fn clear() {
+    if let Ok(mut lines) = buffer().lock() {
+        lines.clear();
+        REVISION.fetch_add(1, Ordering::Relaxed);
+    }
+    // Outside the lock, and after the clear: `action` takes the same mutex —
+    // locking it twice on this thread would hang the window — and a line
+    // written before the clear would be the one thing the clear removed.
+    action(&i18n::action_log_cleared());
+}
+
+/// The text the "copy" button puts on the clipboard, and the line that says
+/// so. `None` only if the buffer's lock is poisoned.
+///
+/// What is on screen, not what is in the buffer: a reader pasting a log into
+/// an issue means the one they were just looking at.
+fn copy_text(detailed: bool) -> Option<String> {
+    let copied: Vec<String> = buffer()
+        .lock()
+        .ok()?
+        .iter()
+        .filter(|line| visible(line.kind, detailed))
+        .map(as_text)
+        .collect();
+    // Says how much was taken, so a paste that looks short can be checked
+    // against a number.
+    action(&i18n::action_log_copied(copied.len()));
+    Some(copied.join("\r\n"))
+}
+
+// ---- What the gpui window reads ------------------------------------------
+
+/// One line as the gpui window draws it.
+#[cfg(feature = "gpui-gui")]
+pub(super) struct Row {
+    pub kind: Kind,
+    pub tag: &'static str,
+    /// Empty when it equals the stamp of the row above: a column of stamps
+    /// then reads as groups. Everything WinRemap did in reply to one press
+    /// shares a moment, and the reply to the release starts a new one.
+    /// Repeating the number on every line hid exactly that (owner request
+    /// 2026-07-28).
+    pub at: Arc<str>,
+    pub text: Arc<str>,
+}
+
+#[cfg(feature = "gpui-gui")]
+pub(super) mod view {
+    //! The log as the gpui window sees it: the state of its two checkboxes,
+    //! what its buttons do, and the lines to draw.
+
+    use super::*;
+
+    pub fn follow_tail() -> bool {
+        FOLLOW_TAIL.load(Ordering::Relaxed)
+    }
+
+    pub fn detailed() -> bool {
+        DETAILED.load(Ordering::Relaxed)
+    }
+
+    pub fn set_follow_tail(on: bool) {
+        super::set_follow_tail(on);
+    }
+
+    pub fn set_detailed(on: bool) {
+        super::set_detailed(on);
+    }
+
+    pub fn clear() {
+        super::clear();
+    }
+
+    pub fn copy_text(detailed: bool) -> Option<String> {
+        super::copy_text(detailed)
+    }
+
+    /// Changes whenever [`rows`] would return something different.
+    pub fn revision() -> u64 {
+        REVISION.load(Ordering::Relaxed)
+    }
+
+    /// The lines the current view shows, oldest first.
+    pub fn rows(detailed: bool) -> Vec<Row> {
+        let Ok(lines) = buffer().lock() else {
+            return Vec::new();
+        };
+        let mut rows: Vec<Row> = Vec::with_capacity(lines.len());
+        let mut above: Option<&Arc<str>> = None;
+        for line in lines.iter().filter(|line| visible(line.kind, detailed)) {
+            let repeated = above.is_some_and(|above| *above == line.at);
+            rows.push(Row {
+                kind: line.kind,
+                tag: line.tag,
+                at: if repeated { "".into() } else { line.at.clone() },
+                text: line.text.clone(),
+            });
+            above = Some(&line.at);
+        }
+        rows
     }
 }
 
@@ -335,11 +464,7 @@ fn controls_ui(ui: &mut egui::Ui) -> (bool, bool) {
                     .checkbox(&mut follow_tail, texts.log_window_follow)
                     .changed()
                 {
-                    FOLLOW_TAIL.store(follow_tail, Ordering::Relaxed);
-                    // Logged like any other control: the answer to "why did
-                    // the log stop moving" is a line in the log itself
-                    // (owner request 2026-07-29).
-                    action(&i18n::action_toggled(texts.log_window_follow, follow_tail));
+                    set_follow_tail(follow_tail);
                 }
                 // Two checkboxes in a row read as one control with two
                 // checkmarks; the gap says they are separate questions.
@@ -351,8 +476,7 @@ fn controls_ui(ui: &mut egui::Ui) -> (bool, bool) {
                     .on_hover_text(texts.log_window_detailed_hint)
                     .changed()
                 {
-                    DETAILED.store(detailed, Ordering::Relaxed);
-                    action(&i18n::action_toggled(texts.log_window_detailed, detailed));
+                    set_detailed(detailed);
                 }
             });
         });
@@ -367,33 +491,12 @@ fn actions_ui(ui: &mut egui::Ui, detailed: bool) {
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 if icons::button(ui, Icon::Clear, texts.log_window_clear).clicked() {
-                    if let Ok(mut lines) = buffer().lock() {
-                        lines.clear();
-                    }
-                    // Outside the lock, and after the clear: `action` takes
-                    // the same mutex — locking it twice on this thread would
-                    // hang the window — and a line written before the clear
-                    // would be the one thing the clear removed.
-                    action(&i18n::action_log_cleared());
+                    clear();
                 }
-                // Copies what is on screen, not what is in the buffer: a
-                // reader pasting a log into an issue means the one they were
-                // just looking at.
-                if icons::button(ui, Icon::Copy, texts.log_window_copy).clicked() {
-                    let copied = buffer().lock().ok().map(|lines| {
-                        lines
-                            .iter()
-                            .filter(|line| visible(line.kind, detailed))
-                            .map(as_text)
-                            .collect::<Vec<_>>()
-                    });
-                    if let Some(copied) = copied {
-                        let count = copied.len();
-                        ui.ctx().copy_text(copied.join("\r\n"));
-                        // Says how much was taken, so a paste that looks
-                        // short can be checked against a number.
-                        action(&i18n::action_log_copied(count));
-                    }
+                if icons::button(ui, Icon::Copy, texts.log_window_copy).clicked()
+                    && let Some(text) = copy_text(detailed)
+                {
+                    ui.ctx().copy_text(text);
                 }
             });
         });
@@ -459,7 +562,7 @@ fn draw_row(ui: &mut egui::Ui, line: &Line, row_height: f32, repeated_stamp: boo
             // spans from the left edge instead of sitting in the message column,
             // which is what makes it read as a break in the traffic.
             if line.kind != Kind::Note {
-                let at = if repeated_stamp { "" } else { line.at.as_str() };
+                let at: &str = if repeated_stamp { "" } else { &line.at };
                 cell(ui, theme::LOG_TIME_WIDTH, at, time_color);
                 cell(ui, theme::LOG_TAG_WIDTH, line.tag, tag_color);
                 if line.kind == Kind::Detail {
@@ -508,7 +611,7 @@ fn label(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
 /// above it to inherit from.
 fn as_text(line: &Line) -> String {
     match line.kind {
-        Kind::Note => line.text.clone(),
+        Kind::Note => line.text.to_string(),
         Kind::Detail => format!("{} {} {}", line.at, line.tag, indent(&line.text)),
         _ => format!("{} {} {}", line.at, line.tag, line.text),
     }
@@ -527,8 +630,8 @@ mod tests {
         Line {
             kind,
             tag,
-            at: "15:42:07.318".to_owned(),
-            text: text.to_owned(),
+            at: "15:42:07.318".into(),
+            text: text.into(),
         }
     }
 

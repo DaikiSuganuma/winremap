@@ -41,6 +41,8 @@ mod gpui_host;
 use gpui_host as host;
 mod icons;
 pub mod log;
+#[cfg(feature = "gpui-gui")]
+mod log_window;
 mod state;
 mod watch;
 mod win32;
