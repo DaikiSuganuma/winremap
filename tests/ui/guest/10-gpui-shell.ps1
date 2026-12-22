@@ -11,6 +11,9 @@
 #     opened again (the loop is never torn down)
 #   - with every window closed the process uses no CPU
 #   - both windows carry the app icon
+#   - the process holds no socket, with windows open or closed. The toolkit's
+#     dependency tree contains crates that can use the network; WinRemap never
+#     calls them, and README, SECURITY.md and the privacy page say so in public
 #
 # The name is from when the windows moved to gpui and this build was opt-in
 # (v2.0 plan G1); it has been part of "all" since gpui became the only GUI.
@@ -39,6 +42,26 @@ trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
+public class Threads {
+  [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint access, bool inherit, uint id);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr h, out IntPtr text);
+  [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+  // The name a thread was given (Rust names the ones it spawns with a name),
+  // or "" for one that has none.
+  public static string Name(int id) {
+    IntPtr h = OpenThread(0x0800, false, (uint)id); // THREAD_QUERY_LIMITED_INFORMATION
+    if (h == IntPtr.Zero) return "?";
+    IntPtr text;
+    string name = "";
+    if (GetThreadDescription(h, out text) >= 0 && text != IntPtr.Zero) {
+      name = Marshal.PtrToStringUni(text);
+      LocalFree(text);
+    }
+    CloseHandle(h);
+    return name;
+  }
+}
 public class Icons {
   [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   // WM_GETICON: 0 = ICON_SMALL, 1 = ICON_BIG.
@@ -60,6 +83,24 @@ function Has-Icons([string]$TitleLike) {
     $w = Get-WindowLike $TitleLike
     if (-not $w) { return $false }
     return [Icons]::Both([IntPtr]$w.Current.NativeWindowHandle)
+}
+
+# Every TCP connection, TCP listener and UDP endpoint the process owns. A
+# sample, not a trace: it catches a socket that is held open, not one opened
+# and closed between two looks.
+function Sockets {
+    $found = @()
+    foreach ($p in @(Get-Process winremap -ErrorAction SilentlyContinue)) {
+        $found += @(Get-NetTCPConnection -OwningProcess $p.Id -ErrorAction SilentlyContinue |
+                ForEach-Object { "tcp " + $_.LocalAddress + ":" + $_.LocalPort + " " + $_.State })
+        $found += @(Get-NetUDPEndpoint -OwningProcess $p.Id -ErrorAction SilentlyContinue |
+                ForEach-Object { "udp " + $_.LocalAddress + ":" + $_.LocalPort })
+    }
+    return $found
+}
+function No-Sockets([string]$name) {
+    $s = @(Sockets)
+    Check $name ($s.Count -eq 0) ("sockets: " + $(if ($s.Count) { $s -join ", " } else { "none" }))
 }
 
 Say ("started " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
@@ -84,6 +125,7 @@ Check "log-acted" (Open-Log) "tray menu -> invoke 1004"
 Check "log-open" ((Count-WindowsLike $log) -eq 1) ("windows: " + (Titles))
 Check "log-icons" (Has-Icons $log) "WM_GETICON small and big"
 Check "both-open" (((Count-WindowsLike $settings) -eq 1) -and ((Count-WindowsLike $log) -eq 1)) ("windows: " + (Titles))
+No-Sockets "no-sockets-windows-open"
 
 Say ""
 Say "=== close both ==="
@@ -107,8 +149,23 @@ if ($p) {
     # milliseconds in five seconds is 1% of one core, far below what a window
     # left repainting would cost.
     Check "idle-when-closed" ($used -le 50) "${used}ms of CPU in 5s"
+    # A longer look, reported and not judged. Five seconds cannot tell a
+    # steady trickle from the tail of closing two windows: three runs of the
+    # line above gave 16, 62 and 31 ms (2026-12-23).
+    $p.Refresh(); $before = $p.TotalProcessorTime
+    $perThread = @{}
+    foreach ($t in $p.Threads) { $perThread[$t.Id] = $t.TotalProcessorTime }
+    Start-Sleep -Seconds 20
+    $p.Refresh(); $long = [int]($p.TotalProcessorTime - $before).TotalMilliseconds
+    Say ("cpu over the next 20s with no window: ${long}ms")
+    foreach ($t in $p.Threads) {
+        if (-not $perThread.ContainsKey($t.Id)) { Say ("  thread " + $t.Id + " is new: '" + [Threads]::Name($t.Id) + "'"); continue }
+        $ms = [int]($t.TotalProcessorTime - $perThread[$t.Id]).TotalMilliseconds
+        if ($ms -gt 0) { Say ("  thread " + $t.Id + " '" + [Threads]::Name($t.Id) + "' used ${ms}ms, state " + $t.ThreadState + " " + $t.WaitReason) }
+    }
 }
 else { Check "idle-when-closed" $false "no process to measure" }
+No-Sockets "no-sockets-idle"
 
 Say ""
 Say "=== reopen ==="
@@ -116,6 +173,7 @@ Check "log-reopen-acted" (Open-Log) "tray menu -> invoke 1004"
 Check "log-reopened" ((Count-WindowsLike $log) -eq 1) ("windows: " + (Titles))
 Check "settings-reopen-acted" (Open-Settings) "tray menu -> invoke 1003"
 Check "settings-reopened" ((Count-WindowsLike $settings) -eq 1) ("windows: " + (Titles))
+No-Sockets "no-sockets-reopened"
 
 Say ""
 Say "=== quit ==="
