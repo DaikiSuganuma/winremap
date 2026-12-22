@@ -73,8 +73,8 @@ Add-Type -AssemblyName System.Drawing
 # The pixels, for the one question the UI Automation tree cannot answer about
 # itself: whether the window is *showing* a line that the tree does not carry.
 # Those are two different defects with two different owners - the report never
-# happened (ours) or the accessibility tree went stale (egui/AccessKit, ADR
-# 0055) - and they look identical from a script that only reads the tree.
+# happened (ours) or the accessibility tree went stale (the GUI toolkit's) -
+# and they look identical from a script that only reads the tree.
 function Save-Shot([string]$path, $w) {
     if (-not $w) { Say ("  screenshot: no window for " + $path); return }
     $r = $w.Current.BoundingRectangle

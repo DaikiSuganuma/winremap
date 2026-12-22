@@ -426,3 +426,56 @@ VM で**動かして確かめていない**もの（コードは書いてあり�
 - VM の画面（幅 940 px ほど）では、編集中の帯の文言が途中で切れる（「Editing — the file is unt…」）。凡例に重ならないように切った結果である
 - gpui-component の部品が自分で出す文言（入力欄の右クリックメニューなど）の言語を `--lang` に合わせていない
 - 数字（exe の大きさ、窓 0 枚のときの CPU）は G4 で測り直す
+
+## 14. G4 の記録（2026-12-22）
+
+**egui を外した。窓は gpui だけになり、既定のビルドがそれである。** オーナーの指示（2026-12-22）で、消すのと同時に GUI を 2 層に分けた。判断は [ADR 0093](decisions/0093-gui-drawing-layer.md)（層の境界）と [ADR 0094](decisions/0094-remove-egui.md)（egui・フォーク・フィーチャーの削除）にある。
+
+### オーナーの指示と選んだ形
+
+「UI 部分を切り替えられるような作りにできますか。ある程度切り分けられていれば充分です」。2 案を示した: **A** 境界だけ残して egui は消す／**B** egui 版も残してビルド時に選ぶ。オーナーは A を選んだ。
+
+### 作り
+
+| 層 | 場所 | ツールキットの名前 |
+|---|---|---|
+| 知っていること・すること | `src/gui/`（`mod.rs`・`log.rs`・`state.rs`・`watch.rs`・`icons.rs`・`config_window/`）、`src/theme.rs` | **書かない** |
+| 描くこと | `src/gui/gpui/`（`host`・`log_window`・`settings/`・`look`） | ここだけ |
+
+- 境界は `tests/invariants.rs` の `the_gui_toolkit_stays_in_the_drawing_layer` が守る。`src/gui/gpui/` の外に `gpui::` などがあれば `cargo test` が落ちる
+- 描く層が負うのは `run_loop()` と `wake()` の 2 つ。`gui/mod.rs` の `use gpui as host;` を替えれば、別の描く層に替わる
+- 差し替えられるのは層の単位である。描く層（約 3,000 行）は、別のツールキットへ移るなら書き直しになる
+- §11 で「G4 でフラグを減らせるかを見直す」とした件: **減らしていない。** フラグ（`CONFIG_OPEN` など）が「どの窓が要るか」の正で、描く層はそれに合わせるだけ、という形が境界そのものになった
+
+### 消したもの・変えたもの
+
+- 依存: `eframe`・`winit`・`[patch.crates-io]`。`cargo tree` に egui・eframe・winit・glow は無い
+- フィーチャー `gpui-gui` と、`main.rs` の `allow(dead_code)` 2 か所
+- egui の描画: `egui_host.rs`・`config_window/` の `edit_general.rs`・`help.rs`・`widgets.rs`、ほかのファイルの描画部分。`src/`・`build.rs`・`Cargo.toml` の差分は 4,016 行減・1,587 行増（移動したファイルの書き直しを含む）。`Cargo.lock` は 1,521 行減
+- `build.rs` の窓アイコンのラスタライズ（24 個）。gpui は SVG を描く
+- トレイメニュー見出しのアイコンは exe のリソースから読む（ADR 0094 決定 5）
+- フォルダー監視は設定ウィンドウが始めて止める。**§13 までの gpui 版では監視が動いておらず、2 秒ごとの見直しに落ちていた**（監視を始める呼び出しが egui のホストにしか無かった）。ここで直った
+- ログウィンドウの「クリア」「コピー」にアイコンを付けた（§12 の残り）
+- CI: `gpui-gui` 用の 3 ステップを消した。UI テスト: `-Gpui` を消し、`10-gpui-shell`・`11-gpui-edit` を `all` に入れた
+
+### 確かめたこと
+
+- `cargo fmt --check`・`cargo clippy --all-targets -- -D warnings`・`cargo test`（187 件）が通る
+- **VM の UI テスト全 12 検査が通る（177/177）。** `00-uia-actuation` 5、`00-cli-smoke` 8、`00-regression` 14、`00-log-view` 26、`01-settings-window` 12、`02-config-display` 14、`03-tray-actions` 11、`04-log-window` 9、`05-remap-notepad` 10、`06-foreground-line` 12、`10-gpui-shell` 24、`11-gpui-edit` 32。`00-uia-actuation` と `06-foreground-line` を gpui の窓に対して走らせたのはこれが初めてで、どちらも検査の側を変えずに通った
+
+### 数字
+
+| | egui（`develop` b915623） | G4 |
+|---|---|---|
+| exe（リリース） | 9.90 MB | **26.4 MB** |
+| 窓 0 枚のとき（VM、GUI を一度起こしたあと） | — | 14 スレッド・プライベート 29 MB・5 秒間の CPU 16 ms |
+
+窓 0 枚のときの CPU は G2 と同じ 16 ms で、Windows の計測の 1 目盛りにあたる。**0 ではない理由は切り分けていない**（検査の合格の線は別にあり、通っている）。
+
+### まだ確かめていないこと
+
+- §13 の一覧はそのまま残る（IME 表示のスライダーとチェックボックス、色の欄、キー名の一覧、並べ替え、行の × での削除、この窓での日本語入力、`--lang ja` の編集画面、等幅の文字の位置）
+- **CI。** ワークフローは直したが、CI が走るのは `main` への push とプルリクエストだけなので、`fxc.exe` でのリリースビルドは CI ではまだ動いていない
+- トレイメニュー見出しのアイコンの見え方（リソースから読むように変えた。`03-tray-actions` はメニューの項目を押せることを見ていて、絵は見ていない）
+- 150% の画面でのオーバーレイ・窓の大きさ（G6）
+- 試作（`notes/20261222_gpui-probe/`）は残した。`examples/` の外にあってビルドされず、G0 の数字の出どころである（§8 の 6）

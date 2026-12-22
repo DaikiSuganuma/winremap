@@ -83,7 +83,7 @@ Say ("elements: " + $els.Count)
 foreach ($e in $els) { Say ("  " + (WinappType $e) + " '" + (WinappName $e) + "' selector=" + $e.selector) }
 
 # The floor, not the exact number: the count moves with the config and with
-# egui's own widgets, and pinning it would turn every unrelated GUI change into
+# the toolkit's own widgets, and pinning it would turn every unrelated GUI change into
 # a red run. Plain UIA saw 43 here; winapp counts a few differently.
 Check "element-count" ($els.Count -ge 40) "$($els.Count) elements (plain UIA sees 43)"
 

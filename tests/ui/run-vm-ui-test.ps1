@@ -52,8 +52,6 @@
     .\run-vm-ui-test.ps1 -Check 05-remap-notepad -NoRevert
     .\run-vm-ui-test.ps1 -Check 01-settings-window,04-log-window
     .\run-vm-ui-test.ps1 -DumpUia
-    .\run-vm-ui-test.ps1 -Check 10-gpui-shell
-    .\run-vm-ui-test.ps1 -Check 00-cli-smoke,03-tray-actions,05-remap-notepad -Gpui
     .\run-vm-ui-test.ps1 -VmConfig test-vm.spare.json
 #>
 
@@ -76,10 +74,6 @@ param(
     # expose to UI Automation, so the names the checks look for can be read off
     # a machine instead of guessed. Run this after changing the GUI.
     [switch]$DumpUia,
-    # Builds every requested check with the `gpui-gui` feature (ADR 0090), to
-    # see how the suite fares against the gpui windows while they are being
-    # ported. A check marked Gpui in the table is built that way regardless.
-    [switch]$Gpui,
     # File name under this repository's .secrets (or a full path) naming the VM
     # to run against. The default is this suite's own guest, winremap-test.
     [string]$VmConfig = "test-vm.json"
@@ -170,8 +164,8 @@ function Reset-Guest {
 }
 
 function Build-Binary {
-    param([bool]$TestInject, [bool]$GpuiGui = $false)
-    # Separate target dirs: every combination can be needed in one run, and
+    param([bool]$TestInject)
+    # Separate target dirs: both can be needed in one run, and
     # they would otherwise overwrite each other at target\release\winremap.exe.
     #
     # Neither is the ordinary target\release, on purpose. A developer running
@@ -181,7 +175,6 @@ function Build-Binary {
     $targetDir = if ($TestInject) { "target\ui-test-inject" } else { "target\ui-release" }
     $features = @()
     if ($TestInject) { $features += "test-inject" }
-    if ($GpuiGui) { $features += "gpui-gui"; $targetDir += "-gpui" }
     $exe = Join-Path $repoRoot "$targetDir\release\winremap.exe"
     if ($SkipBuild) {
         if (-not (Test-Path $exe)) { throw "-SkipBuild was given but $exe does not exist" }
@@ -322,13 +315,14 @@ $checks = [ordered]@{
         # tree said nothing had arrived.
         Files = @("foreground-line-switched.png", "foreground-line-back.png")
     }
-    # The gpui build's GUI thread and its two windows (ADR 0089, v2.0 plan G1).
-    # Run by name: "all" is the suite for the default build, whose windows are
-    # still egui. It joins the suite when the default flips in G4.
-    "10-gpui-shell" = @{ Script = "10-gpui-shell.ps1"; Result = "10-gpui-shell.txt"; NeedsTray = $true; Gpui = $true }
-    "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true; Gpui = $true }
-    # Not a check: four photographs of the settings window, of whichever build
-    # is sent (add -Gpui for the gpui one). Whether a window reads well is
+    # The GUI thread and its two windows as things that open, close and come
+    # back (ADR 0089): written when the windows moved to gpui, whose loop keeps
+    # running with no window at all. The name is from then.
+    "10-gpui-shell" = @{ Script = "10-gpui-shell.ps1"; Result = "10-gpui-shell.txt"; NeedsTray = $true }
+    # Edit mode end to end: typing, the live readings, save, revert, the
+    # footer's questions, the foreground capture, a slider.
+    "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true }
+    # Not a check: four photographs of the settings window. Whether a window reads well is
     # something no assertion covers. Run it by name.
     "91-settings-shots" = @{ Script = "settings-shots.ps1"; Result = "91-settings-shots.txt"; NeedsTray = $true
         Diagnostic = $true
@@ -397,8 +391,7 @@ function Invoke-Check {
     # .Contains, not .Key: StrictMode makes reading an absent key an error, so
     # every optional field has to be asked for before it is read.
     $inject = $check.Contains("NeedsInject") -and $check.NeedsInject
-    $gpuiGui = $Gpui -or ($check.Contains("Gpui") -and $check.Gpui)
-    $exe = Build-Binary -TestInject $inject -GpuiGui $gpuiGui
+    $exe = Build-Binary -TestInject $inject
     if (-not $NoRevert) { Reset-Guest }
     Copy-Payload -Exe $exe
     if ($check.NeedsTray -and -not (Set-TrayIconPromoted)) { return "SETUP FAILED" }
@@ -416,8 +409,7 @@ function Invoke-Check {
 $requested = @(
     if ($Check -eq "all") {
         $checks.Keys | Where-Object {
-            -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic) -and
-            -not ($checks[$_].Contains("Gpui") -and $checks[$_].Gpui)
+            -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic)
         }
     }
     else { $Check -split '[,\s]+' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } }

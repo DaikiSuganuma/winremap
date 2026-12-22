@@ -188,7 +188,7 @@ function Click-Element($e) {
 }
 
 # InvokePattern where the element offers it, a real click where it does not —
-# egui's tree items expose no Invoke, and the keymap nodes are tree items.
+# not every row offers Invoke, and the keymap nodes are among those that do not.
 function Invoke-Named($parent, [string]$name) {
     $e = Find-Named $parent $name
     if (-not $e) { Say "  '$name' not found"; return $false }

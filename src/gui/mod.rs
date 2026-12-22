@@ -1,11 +1,13 @@
-//! The GUI thread: one winit event loop hosting every WinRemap window.
+//! The GUI thread, and everything the windows know that is not drawing.
 //!
-//! winit allows a single `EventLoop` per process, so all windows share one
-//! (ADR 0035). eframe's root viewport is not one of them: it is an invisible
-//! 1x1 host, and both real windows — settings and log — are deferred child
-//! viewports it declares (ADR 0037). eframe reveals the root itself after its
-//! first frame, which no amount of `with_visible(false)` prevents, so the root
-//! has to be a window that does not matter when shown.
+//! Two layers (ADR 0093):
+//!
+//! * **This module and its siblings name no GUI toolkit.** Which windows are
+//!   wanted, the log's buffer, the settings window's state and its save
+//!   transaction, the folder watch.
+//! * **`gpui` is the drawing layer** — the toolkit's loop and the windows it
+//!   draws from the above. The one line below that says `use gpui as host`
+//!   is where another drawing layer would be put in.
 //!
 //! Properties that matter more than the UI itself:
 //!
@@ -19,30 +21,22 @@
 //! * The only things ever written are the config file and the one line
 //!   recording which config file that is (ADR 0077). Logs stay in memory
 //!   (invariant 6).
-//! * No `unsafe` in this file: what egui cannot express — per-size window
-//!   icons, handing the config file to the shell — lives in `win32`
+//! * No `unsafe` in this file: what a toolkit cannot express — per-size
+//!   window icons, handing the config file to the shell — lives in `win32`
 //!   (invariant 3, ADR 0038). `win32` also serves the tray, which is not part
 //!   of the GUI but needs the same "load the face drawn at this exact size"
 //!   call (ADR 0080); it is re-exported below rather than duplicated behind a
 //!   second entry on the unsafe allowlist.
 
-pub mod config_window;
-// One of the two hosts owns the GUI thread's loop. gpui is opt-in while the
-// windows are ported to it (ADR 0090); the egui modules still compile in a
-// gpui build so that each one can be replaced on its own, but nothing in that
-// build reaches them.
-#[cfg(not(feature = "gpui-gui"))]
-mod egui_host;
-#[cfg(not(feature = "gpui-gui"))]
-use egui_host as host;
-#[cfg(feature = "gpui-gui")]
-mod gpui_host;
-#[cfg(feature = "gpui-gui")]
-use gpui_host as host;
+mod config_window;
+mod gpui;
+// The drawing layer in use. It owes this module two functions: `run_loop`,
+// which runs the toolkit's loop on the calling thread and shows whatever the
+// flags below ask for, and `wake`, which any thread may call to have the
+// running loop look at those flags again.
+use gpui as host;
 mod icons;
 pub mod log;
-#[cfg(feature = "gpui-gui")]
-mod log_window;
 mod state;
 mod watch;
 mod win32;
@@ -65,8 +59,8 @@ static LOOP_RUNNING: AtomicBool = AtomicBool::new(false);
 /// The settings window is showing.
 static CONFIG_OPEN: AtomicBool = AtomicBool::new(false);
 
-/// Set by `open_config`, consumed by the settings window's own frame — the
-/// only place allowed to talk to its viewport.
+/// Set by `open_config`, consumed by the drawing layer when it next brings
+/// its windows in line with these flags.
 static FOCUS_CONFIG: AtomicBool = AtomicBool::new(false);
 
 /// The settings window asked for a reload. It cannot do one itself: the tray
@@ -88,13 +82,12 @@ pub fn take_reload_request() -> bool {
 }
 
 /// Hides the settings window (close = hide, ADR 0032). For the footer's
-/// "close without saving" — the ordinary close goes through the viewport.
+/// "close without saving" — the ordinary close goes through the window.
 pub(crate) fn hide_config() {
     CONFIG_OPEN.store(false, Ordering::SeqCst);
     log::action(&i18n::action_closed(i18n::t().config_window_title));
     // The window may be asking for this itself (the footer's "Close" on an
-    // unsaved draft). A host that draws only when woken has to be told the
-    // flag dropped; one that is mid-frame loses nothing by it.
+    // unsaved draft), and the loop acts on a flag only when woken.
     host::wake();
 }
 
@@ -115,8 +108,8 @@ pub fn open_log() {
     ensure_loop();
 }
 
-/// Starts the GUI thread on first use, or wakes the running one so the pending
-/// open is handled now rather than at the next poll.
+/// Starts the GUI thread on first use, or wakes the running one so that it
+/// acts on the pending open.
 fn ensure_loop() {
     if LOOP_RUNNING.load(Ordering::SeqCst) {
         host::wake();

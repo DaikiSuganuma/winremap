@@ -2,7 +2,7 @@
 
 - 作成日: 2026-10-29
 - 作成: Claude Code（AI モデル: claude-fable-5-1）／レビュー・承認: オーナー
-- ステータス: **承認（[v1.1 開発計画](../01_development-plan.md) G2、オーナー決定 2026-10-29「(a) フォーク維持＋手順の文書化」）**。[ADR 0074](../../v0.9/decisions/0074-egui-0-36-and-the-upstream-pr.md) 決定 5 の「外す条件」を置き換える
+- ステータス: superseded by [0094](../../v2.0/decisions/0094-remove-egui.md)（2026-12-22。egui を外したので、フォークを載せ替える運用は終わった）。元のステータス: **承認（[v1.1 開発計画](../01_development-plan.md) G2、オーナー決定 2026-10-29「(a) フォーク維持＋手順の文書化」）**。[ADR 0074](../../v0.9/decisions/0074-egui-0-36-and-the-upstream-pr.md) 決定 5 の「外す条件」を置き換える
 - 関連: [ADR 0055](../../v0.5/decisions/0055-accesskit-for-child-viewports.md)（子ビューポートに AccessKit を付ける方式と `[patch.crates-io]` の暫定運用）、[ADR 0074](../../v0.9/decisions/0074-egui-0-36-and-the-upstream-pr.md)（0.36.1 への載せ替えと upstream PR、その追記: PR のクローズ）、[ADR 0064](../../v0.7/decisions/0064-winapp-cli-for-ui-tests.md)（UI テストは UI Automation で窓を読む）
 - 手順: [notes/20261029_eframe-fork-maintenance.md](../notes/20261029_eframe-fork-maintenance.md)
 

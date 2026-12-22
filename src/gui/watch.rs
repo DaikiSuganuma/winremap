@@ -2,21 +2,21 @@
 //!
 //! `notify` (Windows: `ReadDirectoryChangesW`) watches the config folder
 //! while the settings window is showing. Its events are treated purely as a
-//! cue: the handler sets a flag and wakes the GUI, and the GUI thread does
-//! one `(mtime, size)` comparison to decide what actually changed — editors
+//! cue: the handler sets a flag, and the GUI thread — which looks at that flag
+//! whenever the settings window polls — does one `(mtime, size)` comparison
+//! to decide what actually changed — editors
 //! save via temp files and renames, and interpreting that event soup would
 //! tie the mark to their habits. No debouncer crates for the same reason.
 //!
 //! If the watch cannot start, nothing is lost: `FileList` keeps its 2-second
 //! poll as the fallback. The watcher thread (notify's own) touches nothing
-//! but the flag and `request_repaint` — never the hook, never a file
-//! (invariant 2). No `unsafe` (invariant 3).
+//! but the flag — never the hook, never a file (invariant 2), and no GUI
+//! toolkit either (ADR 0093). No `unsafe` (invariant 3).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use eframe::egui;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 /// Something in the watched folder changed since the GUI last looked.
@@ -35,8 +35,8 @@ fn slot() -> &'static Mutex<Option<WatchState>> {
 
 /// Aligns the watch with the settings window: watching its folder while it
 /// shows, released when it hides (ADR 0051 decision 2) or the folder moves.
-/// Called once per host frame — cheap when nothing changes.
-pub fn sync(open: bool, folder: Option<&Path>, ctx: &egui::Context) {
+/// Called by the window whenever it polls — cheap when nothing changes.
+pub fn sync(open: bool, folder: Option<&Path>) {
     let Ok(mut state) = slot().lock() else { return };
     match (open, folder) {
         (true, Some(folder)) => {
@@ -44,11 +44,9 @@ pub fn sync(open: bool, folder: Option<&Path>, ctx: &egui::Context) {
                 return;
             }
             *state = None;
-            let waker = ctx.clone();
-            let watcher = notify::recommended_watcher(move |_event| {
+            let watcher = notify::recommended_watcher(|_event| {
                 // The cue, nothing more: the GUI thread stats and decides.
                 DIRTY.store(true, Ordering::SeqCst);
-                waker.request_repaint();
             });
             if let Ok(mut watcher) = watcher
                 && watcher.watch(folder, RecursiveMode::NonRecursive).is_ok()

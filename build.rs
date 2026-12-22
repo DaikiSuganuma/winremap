@@ -5,27 +5,22 @@
 //! * Embeds the tray/app icons as Windows resources (ADR 0010). Ordinal 1 is
 //!   also picked up by Explorer as the executable's icon.
 //! * Rasterizes the tray menu's Bootstrap Icons from SVG to RGBA (ADR 0040).
-//!   Win32 menus take raw pixels, and egui cannot draw SVG, so the conversion
-//!   has to happen somewhere; doing it here keeps `resvg` out of the shipped
-//!   binary — only the pixels it produces are embedded.
+//!   Win32 menus take raw pixels, so the conversion has to happen somewhere;
+//!   doing it here keeps `resvg` out of the shipped binary — only the pixels
+//!   it produces are embedded. The windows' own icons need none of this:
+//!   their toolkit draws the SVGs as they are (`src/gui/icons.rs`).
 
 use std::path::{Path, PathBuf};
 
 /// Bootstrap Icons ship with `fill="currentColor"`, which has no meaning
 /// outside a document, so a colour is baked in at rasterization time.
 ///
-/// The tray menu is stuck with a fixed one: Win32 takes finished pixels and
-/// draws them on the light system menu background, since WinRemap does not opt
-/// into dark mode. Window icons are baked white instead — egui can tint them,
-/// so one white face follows the light and dark themes both.
+/// A fixed one: Win32 takes finished pixels and draws them on the light
+/// system menu background, since WinRemap does not opt into dark mode.
 const MENU_ICON_COLOR: &str = "#343a40";
-const UI_ICON_COLOR: &str = "#ffffff";
 
-/// Menu icons are drawn at the classic 16x16 menu-bitmap size. Window icons
-/// are drawn at 16 logical points but rasterized at twice that, so they stay
-/// sharp on a HiDPI display.
+/// The classic 16x16 menu-bitmap size.
 const MENU_ICON_SIZE: u32 = 16;
-const UI_ICON_SIZE: u32 = 32;
 
 /// SVGs from https://github.com/twbs/icons (MIT), vendored under assets/icons.
 /// See THIRD-PARTY-NOTICES.md — the pixels these become ship in the binary.
@@ -36,35 +31,6 @@ const MENU_ICONS: &[&str] = &[
     "box-arrow-right",
     // The caption naming the config file in force (ADR 0079).
     "file-earmark-text",
-];
-
-/// The settings window's section headings and links.
-const UI_ICONS: &[&str] = &[
-    "window-stack",
-    "slash-circle",
-    "arrow-left-right",
-    "lightning-charge",
-    "translate",
-    "question-circle",
-    "box-arrow-up-right",
-    "link-45deg",
-    "arrow-clockwise",
-    "file-earmark-text",
-    "trash",
-    "clipboard",
-    // v0.4 config editing (screen design doc §9.2).
-    "folder",
-    "gear",
-    "keyboard",
-    "pencil",
-    "floppy",
-    "arrow-counterclockwise",
-    "plus",
-    "dash",
-    "arrow-up",
-    "arrow-down",
-    "x",
-    "hourglass",
 ];
 
 fn main() {
@@ -100,8 +66,6 @@ fn main() {
     }
 
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set by cargo"));
-    // Prefixed by destination, not by icon name: the same icon may be wanted
-    // in both places one day, and the two differ in size and colour.
     bake(
         &out_dir,
         "menu",
@@ -109,7 +73,6 @@ fn main() {
         MENU_ICON_SIZE,
         MENU_ICON_COLOR,
     );
-    bake(&out_dir, "ui", UI_ICONS, UI_ICON_SIZE, UI_ICON_COLOR);
 }
 
 fn bake(out_dir: &Path, prefix: &str, names: &[&str], size: u32, color: &str) {

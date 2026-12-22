@@ -24,9 +24,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 /// The overlay panels are laid out in unscaled pixels and rely on Windows to
 /// stretch them on a scaled display — a 96-pixel panel is 144 real pixels at
 /// 150%. That only happens for a window created in an unaware context, and
-/// the process stops being unaware on its own: winit declares awareness when
-/// the egui loop starts, and a gpui build is aware from its manifest onwards.
-/// A panel created after that would come out at two thirds of its size.
+/// the process does not stay unaware: the GUI toolkit makes it aware, and
+/// when it does so is the toolkit's business (it moved once already, with
+/// the toolkit). A panel created after that would come out at two thirds of its size.
 /// Pinning the thread keeps the panels the size they have always been, no
 /// matter when they are created.
 ///

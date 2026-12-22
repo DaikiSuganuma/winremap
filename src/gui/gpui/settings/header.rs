@@ -1,8 +1,7 @@
-//! The Explorer-style address bar (v0.4 screen design §2), on gpui: the
-//! folder, the file dropdown over the folder's `*.toml`s with their change
-//! marks, and reload. The egui counterpart is `address_bar.rs`, which also
-//! owns what the two share — the file list, the path shortening, and what
-//! the dropdown's entries do.
+//! The Explorer-style address bar (v0.4 screen design §2): the folder, the
+//! file dropdown over the folder's `*.toml`s with their change marks, and
+//! reload. The file list, the path shortening and what the dropdown's
+//! entries do are `gui::config_window::files`'s.
 
 use std::path::Path;
 
@@ -13,15 +12,16 @@ use gpui_component::{
     menu::{DropdownMenu as _, PopupMenuItem},
 };
 
-use super::super::super::icons::Icon;
-use super::super::PendingAction;
-use super::super::address_bar::{
-    elide_path, file_name, open_config_folder, open_in_default_editor, reload_config, switch_file,
-};
 use super::SettingsWindow;
 use super::parts::{Faces, Labels, icon, text_width};
+use crate::gui::config_window::PendingAction;
+use crate::gui::config_window::files::{
+    elide_path, file_name, open_config_folder, open_in_default_editor, reload_config, switch_file,
+};
+use crate::gui::gpui::look;
+use crate::gui::icons::Icon;
 use crate::i18n;
-use crate::theme::{self, gpui_windows as look};
+use crate::theme;
 
 /// The address bar: folder › file ▾, reload.
 ///

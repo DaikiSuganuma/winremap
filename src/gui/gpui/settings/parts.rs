@@ -1,7 +1,6 @@
 //! The primitives every pane is built from, on gpui: text that assistive
 //! technology can read, the bordered table with its reverse-coloured header,
-//! section headings, and the two kinds of note. The egui counterparts are in
-//! `widgets.rs`.
+//! section headings, and the two kinds of note.
 
 use std::cell::Cell;
 
@@ -9,9 +8,10 @@ use gpui::{
     App, Div, Font, FontWeight, Hsla, Pixels, SharedString, TextRun, Window, div, font, prelude::*,
     px, text,
 };
-use gpui_component::{ActiveTheme as _, Icon as SvgIcon};
+use gpui_component::ActiveTheme as _;
 
-use super::super::super::icons::Icon;
+use crate::gui::gpui::look;
+use crate::gui::icons::Icon;
 use crate::i18n;
 use crate::theme::{self, CELL_PAD, NOTE_GAP, SECTION_GAP, SECTION_TEXT};
 
@@ -33,11 +33,7 @@ impl Labels {
     }
 }
 
-/// An icon from the set the egui windows used, drawn from its SVG in the
-/// colour of the text around it.
-pub(super) fn icon(icon: Icon) -> SvgIcon {
-    SvgIcon::default().data(icon.svg())
-}
+pub(super) use crate::gui::gpui::icon;
 
 /// The two faces the panes are set in.
 pub(super) struct Faces {
@@ -181,7 +177,7 @@ pub(super) fn table(
         .child(header);
     for (index, row) in rows.into_iter().enumerate() {
         let mut line = div().flex().when(index.is_multiple_of(2), |line| {
-            line.bg(theme::gpui_windows::table_stripe(theme))
+            line.bg(look::table_stripe(theme))
         });
         for (column, cell) in row.into_iter().enumerate() {
             let slot = match cell.tone {
