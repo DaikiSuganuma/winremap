@@ -241,7 +241,7 @@ WinRemap は主に AI エージェント（Claude Code）が開発し、人間�
 
 ## セキュリティ
 
-- WinRemap は**キー入力の記録・保存を行わず**、**ネットワーク通信のコードを含みません**（テレメトリ・自動アップデートなし）。この方針はコードベースの規約として強制されています（[AGENTS.md](AGENTS.md)）
+- WinRemap は**キー入力の記録・保存を行わず**、**ネットワーク通信を行いません**（テレメトリ・自動アップデートなし）。この方針はコードベースの規約として強制されています（[AGENTS.md](AGENTS.md)）。WinRemap 自身のコードにネットワーク通信のコードはありません。2.0 からは、ウィンドウを描くツールキットの依存にネットワークを扱えるクレートが含まれますが、WinRemap はそれを呼びません
 - 公式の配布経路は **2 つ**です。[Microsoft Store](https://apps.microsoft.com/detail/9N6TQDXRX5WV)（Microsoft が署名）と [GitHub Releases](https://github.com/DaikiSuganuma/winremap/releases)（未署名。チェックサムとビルド来歴を検証できます）。他サイトで配布されているバイナリは非公式です。詳細は [SECURITY.md](SECURITY.md) を参照してください
 
 ## 謝辞
@@ -249,12 +249,13 @@ WinRemap は主に AI エージェント（Claude Code）が開発し、人間�
 - [Keyhac](https://sites.google.com/site/craftware/keyhac-ja)（craftware 氏）— 長年の利用を通じて本プロジェクトの出発点となったツール（MIT）
 - [fakeymacs](https://github.com/smzht/fakeymacs)（smzht 氏）— Keyhac 用の Emacs 風キーバインド設定集（MIT）
 - [xremap](https://github.com/xremap/xremap) — Linux におけるアプリ別リマップのアーキテクチャ参考（MIT）
-- [Bootstrap Icons](https://icons.getbootstrap.com/) — トレイメニューのアイコン（MIT）。`assets/icons/` の SVG をビルド時にラスタライズして使用
+- [Bootstrap Icons](https://icons.getbootstrap.com/) — トレイメニューとウィンドウのボタンのアイコン（MIT）。`assets/icons/` の SVG を使用
+- [GPUI](https://github.com/zed-industries/gpui) と [GPUI Component](https://crates.io/crates/gpui-component) — 設定ウィンドウとログウィンドウを描くツールキット（Apache-2.0）。その部品が使うアイコンは [Lucide](https://lucide.dev)（ISC）
 
 ## ライセンス
 
 [MIT](LICENSE) — Copyright (c) 2026 Daiki Suganuma
 
-Bootstrap Icons も MIT ライセンスです。ラスタライズした画素が `winremap.exe` に
-埋め込まれるため、著作権表示とライセンス文を配布物に同梱しています
+Bootstrap Icons（MIT）、GPUI と GPUI Component（Apache-2.0）、Lucide（ISC）は
+`winremap.exe` に埋め込まれるため、著作権表示とライセンス文を配布物に同梱しています
 （[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。

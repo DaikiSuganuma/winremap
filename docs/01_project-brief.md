@@ -159,7 +159,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `cursor/` | IME 状態によるカーソルの着色と復元（`mod` / `scale` / `tint` / `gdi` / `pixels`。ADR 0067・0073・0076） | `pixels` 以外 |
 | `ime_indicator/` | IME インジケーター（`mod` 司令、`decide` 判断、`detect` 照会、`overlay` 窓） | `detect` / `overlay` |
 | `macro_record/` | マクロ記憶の再生スレッドとバナー（`mod` 司令、`banner` 窓） | `banner` |
-| `gui/` | 設定ウィンドウ（`config_window/`）とログウィンドウ（`log`）、共有状態（`state`）、フォルダ監視（`watch`）、アイコン（`icons`）、Win32（`win32`） | `win32` |
+| `gui/` | 2 層に分かれる（[ADR 0093](v2.0/decisions/0093-gui-drawing-layer.md)）。**知っていること・すること**: どの窓を開くか（`mod`）、設定ウィンドウの状態・下書き・保存の手順（`config_window/`）、ログのバッファ（`log`）、共有状態（`state`）、フォルダ監視（`watch`）、アイコン（`icons`）、Win32（`win32`）。**描くこと**: `gpui/`（ループ `host`、`log_window`、`settings/`、色 `look`）。ツールキットの名前を書いてよいのは `gpui/` の下だけ（`tests/invariants.rs` が検査する） | `win32` |
 | `i18n/` | UI 文言（日本語・英語。読み手ごとのファイル） | なし |
 | `theme.rs` | 色と寸法（guidelines §12） | なし |
 | `tray.rs` | タスクトレイ | なし |
@@ -171,6 +171,7 @@ unsafe を含むファイルの正本は [`tests/unsafe-allowlist.txt`](../tests
 - Win32 API: `windows`（windows-rs、Microsoft 公式）を使用。`winapi` クレートは使わない
 - 設定: `serde` + `toml`
 - エラー: `anyhow`（バイナリ）＋ `thiserror`（ライブラリ的部分）
+- GUI: `gpui` + `gpui-component`（v2.0 から。[ADR 0089](v2.0/decisions/0089-gui-framework-gpui.md)・[0092](v2.0/decisions/0092-gpui-component.md)）。版は `=` で固定する。どちらも Apache-2.0 のみで、配布物に表示を同梱する（`THIRD-PARTY-NOTICES.md`）。依存ツリーにネットワークを扱えるクレートが入るが、WinRemap のコードからは呼ばない（AGENTS.md の禁止事項）
 - 依存は最小限に保つ。トレイ用クレート等を追加する場合はライセンス（MIT/Apache-2.0 系のみ可）を確認して ADR（Architecture Decision Record: 設計判断の記録）に記録する
 
 ---
@@ -220,7 +221,7 @@ application = ["phpstorm64.exe"]
 
 ## 7. リポジトリ構成
 
-v1.1（2026-10-29）時点。`src/` の各モジュールの責務は §4。
+v2.0（2026-12-23）時点。`src/` の各モジュールの責務は §4。
 
 ```
 winremap/
@@ -232,7 +233,7 @@ winremap/
 ├── README.md / README.ja.md    # 英語が正、日本語が追随
 ├── LICENSE / SECURITY.md / THIRD-PARTY-NOTICES.md / CHANGELOG.md
 ├── Cargo.toml / Cargo.lock / build.rs / .cargo/config.toml
-├── assets/                     # アイコンの正本（svg/ ai/）と生成物（png/ .ico）、メニューの Bootstrap Icons
+├── assets/                     # アイコンの正本（svg/ ai/）と生成物（png/ .ico）、メニューと窓の Bootstrap Icons
 ├── docs/
 │   ├── 01_project-brief.md … 06_icon-assets.md   # アプリ全体の文書（README.md が索引）
 │   ├── decisions-index.md      # ADR の通し索引
@@ -245,7 +246,7 @@ winremap/
 │   ├── lib.rs                  # ライブラリ crate `winremap`: keymap/ config/ engine/ recorder.rs ime_indicator_settings.rs
 │   ├── main.rs                 # バイナリ: cli.rs hook/ sender.rs window.rs layout.rs keyname.rs clock.rs package.rs
 │   │                           #   notify.rs thread_msg.rs worker.rs wide.rs cursor/ ime_indicator/ macro_record/
-│   │                           #   gui/ i18n/ theme.rs tray.rs
+│   │                           #   gui/（描く層は gui/gpui/） i18n/ theme.rs tray.rs
 │   └── <module>/tests.rs       # フォルダ化したモジュールのテスト（guidelines §5）
 └── tests/
     ├── keymap_test.rs          # 公開 API 越しの結合テスト（サンプル設定が常にパースできる）

@@ -17,10 +17,10 @@
   <div class="alert alert-success d-flex gap-2" role="alert">
     <i class="bi bi-shield-check flex-shrink-0"></i>
     <div><strong>WinRemap collects, stores and transmits no personal data of any kind.</strong>
-    There is no account, no telemetry, no analytics, no crash reporting, and no
-    network code in the program at all.</div>
+    There is no account, no telemetry, no analytics, no crash reporting, and
+    the program makes no network connection at all.</div>
   </div>
-  <p class="text-body-secondary">Last updated: 2026-07-29. WinRemap is free software
+  <p class="text-body-secondary">Last updated: 2026-12-23. WinRemap is free software
   published by SUGANUMA Daiki under the
   <a href="https://github.com/DaikiSuganuma/winremap/blob/main/LICENSE">MIT License</a>.</p>
 </section>
@@ -46,10 +46,14 @@
     default, and exists only in the log window and — with
     <code>--debug</code> — a console window of WinRemap's own. It is never
     written to a file.</li>
-    <li><strong>No network access.</strong> WinRemap contains no networking code.
-    It cannot phone home, check for updates, or send diagnostics, because there
-    is nothing in it that can open a connection. Adding such code is prohibited
-    by the project's own development rules.</li>
+    <li><strong>No network access.</strong> WinRemap opens no network
+    connection. It does not phone home, check for updates, or send diagnostics.
+    WinRemap's own code contains no networking code, and adding any is
+    prohibited by the project's own development rules. Since version 2.0 its
+    windows are drawn with a third-party toolkit (GPUI) whose dependencies
+    include libraries that can use the network; WinRemap never calls them, and
+    the project's UI tests check that the running program holds no open
+    socket.</li>
     <li><strong>No accounts, no identifiers.</strong> Nothing to sign in to,
     and no device or user identifier is generated or read.</li>
     <li><strong>No advertising, no third-party SDKs.</strong></li>
