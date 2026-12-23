@@ -18,6 +18,16 @@ trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
 
 . "$PSScriptRoot\ui-helpers.ps1"
 
+Add-Type -AssemblyName System.Drawing
+function Save-Shot([string]$path, $w) {
+    $r = $w.Current.BoundingRectangle
+    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+}
+
 function Sample([string]$label, [int]$seconds) {
     $p = Get-Process winremap -ErrorAction Stop | Select-Object -First 1
     $p.Refresh(); $before = $p.TotalProcessorTime
@@ -40,8 +50,18 @@ Start-Sleep -Seconds 5
 $left = (Get-AppWindows).Count
 Say ("windows open: " + $left)
 foreach ($i in 1..3) { Sample "closed-$i" 60 }
+# The windows have to come back whole: the build may have let go of the GPU
+# while they were closed (ADR 0095). Whether they look right is for a person.
+$reopened = (Open-Settings) -and (Open-Log)
+Start-Sleep -Seconds 3
+$w = Get-WindowLike "WinRemap*log"
+if ($w) { Save-Shot "C:\Test\idle-reopened-log.png" $w }
+Close-WindowLike "WinRemap*log" | Out-Null
+Start-Sleep -Seconds 1
+$w = Get-WindowLike "WinRemap*settings"
+if ($w) { Save-Shot "C:\Test\idle-reopened-settings.png" $w }
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ok = $opened -and $closed -and ($left -eq 0)
+$ok = $opened -and $closed -and ($left -eq 0) -and $reopened
 Say ("RESULT: {0} of 1 checks passed" -f $(if ($ok) { 1 } else { 0 }))
 if (-not $ok) { Say "FAILED: windows-opened-and-closed" }
 Flush
