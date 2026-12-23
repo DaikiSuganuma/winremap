@@ -7,8 +7,8 @@ use windows::core::w;
 
 /// Owns the named mutex that prevents a second winremap instance — two
 /// processes would install two low-level hooks with undefined interleaving
-/// (brief §9-3). Lives in hook.rs because it protects hook integrity, and
-/// unsafe is confined to this module (AGENTS.md invariant 3, ADR 0009).
+/// (brief §9-3). Lives under `hook` because it protects hook integrity
+/// (ADR 0009).
 pub struct SingleInstance(HANDLE);
 
 impl Drop for SingleInstance {

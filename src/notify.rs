@@ -170,7 +170,7 @@ pub fn open_debug_console() -> bool {
 /// stops pumping messages; the low-level hook then misses
 /// `LowLevelHooksTimeout` (300 ms by default) and Windows starts dropping its
 /// calls. **One stray click in the `--debug` window stops the remapping**,
-/// which is invariant 1 (never stall the hook) losing to a convenience.
+/// which is invariant 2 (never stall the hook) losing to a convenience.
 ///
 /// Selecting text is still possible from the window menu (Alt+Space → 編集 →
 /// 範囲指定); the click shortcut is what goes. Found in the v0.8 acceptance,

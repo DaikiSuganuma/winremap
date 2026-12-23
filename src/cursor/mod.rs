@@ -27,7 +27,6 @@
 //! again from a **DPI-unaware** thread, and the reload from the registry
 //! always is: on a scaled display, what a DPI-aware process is handed for the
 //! I-beam has nothing in it at all (see [`Unscaled`], ADR 0076).
-
 //!
 //! Split by what each file touches (ADR 0084): this file owns the session's
 //! cursor table — what is installed, what was there before, and the public

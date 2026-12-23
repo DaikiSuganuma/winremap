@@ -13,7 +13,6 @@
 //! are written; `toml_edit`'s own encoder would leave `C-y` bare, which is the
 //! same TOML but reads as a different kind of line (owner feedback
 //! 2026-07-26).
-
 //!
 //! Split by direction (v1.1 plan A4): this file is the draft itself and the
 //! read side (`parse`); `apply` is the save side, which diffs two drafts

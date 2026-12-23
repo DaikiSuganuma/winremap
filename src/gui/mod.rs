@@ -138,7 +138,7 @@ fn run_gui_thread() {
 
     // Only reached if the loop failed to start or died. Nothing may set
     // `LOOP_RUNNING` back to false while a loop is alive — a second
-    // `EventLoop` in this process is exactly the error this avoids.
+    // toolkit loop in this process is exactly the error this avoids.
     LOOP_RUNNING.store(false, Ordering::SeqCst);
     CONFIG_OPEN.store(false, Ordering::SeqCst);
     log::on_closed();

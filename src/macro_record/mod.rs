@@ -4,8 +4,7 @@
 //! Like the IME indicator, this is a self-contained feature kept away from
 //! the remapping core: the hook only posts this thread a bounded,
 //! non-blocking message (invariant 2, explicit exception 4). The recording
-//! itself lives in a `thread_local` [`Recorder`](winremap::recorder::Recorder)
-//! on the hook thread; only the *finished* macro crosses over, published
+//! itself lives in the hook thread's [`Engine`](winremap::engine::Engine); only the *finished* macro crosses over, published
 //! here from the message loop where allocating is fine.
 //!
 //! Replay must never run inside the hook callback: 20 commands at the

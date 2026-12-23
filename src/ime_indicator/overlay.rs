@@ -1,8 +1,7 @@
 //! Overlay window and Win32 plumbing for the indicator thread.
 //!
 //! Owns everything `unsafe` on that thread: the layered click-through panel
-//! (design doc §3.3), its timers, and the thread-message helpers the safe
-//! orchestration in mod.rs builds on. The panel is a rounded rectangle
+//! (design doc §3.3) and its timers. The panel is a rounded rectangle
 //! drawing a large "あ" — optionally with the target app's exe name under
 //! it (ADR 0024) — shown without ever taking focus or input:
 //! WS_EX_TRANSPARENT (clicks fall through), WS_EX_NOACTIVATE (no focus
@@ -224,8 +223,8 @@ impl Drop for Overlay {
 
 /// Center of `target` via GetWindowRect. The DWM frame bounds would exclude
 /// the invisible resize borders, but they come back in *physical* pixels
-/// while this DPI-unaware process (and SetWindowPos) lives in virtualized
-/// coordinates — on a scaled display that offset pushes the panel off-screen
+/// while this thread, pinned DPI-unaware (ADR 0091), and SetWindowPos on
+/// it live in virtualized coordinates — on a scaled display that offset pushes the panel off-screen
 /// (ADR 0022). GetWindowRect stays in our coordinate space; its few-pixel
 /// border skew is invisible in practice.
 fn target_center(target: isize) -> Option<(i32, i32)> {

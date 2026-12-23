@@ -144,7 +144,7 @@ Start-App "C:\Test\minimal.toml" | Out-Null
 Open-Log | Out-Null
 $logOnly = (Count-WindowsLike "*log*") -eq 1 -and (Count-WindowsLike "*settings*") -eq 0
 Check "log-only-keeps-settings-closed" $logOnly `
-    "the settings viewport is never created (v0.2 B0-8, B0-12)"
+    "the settings window is never created (v0.2 B0-8, B0-12)"
 
 # =========================================================================
 # 4. a config with several keymaps, macros and a [macro] section
