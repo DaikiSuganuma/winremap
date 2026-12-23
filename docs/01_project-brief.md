@@ -145,6 +145,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 |---|---|---|
 | `main.rs` | 起動の順序（`cli` → 設定ファイルの決定 → 単一インスタンス → 読み込み → 常駐） | なし |
 | `cli.rs` | コマンドライン引数の解析（副作用なし） | なし |
+| `live_config.rs` | 設定ファイルを読んで動作中の表と入れ替える。起動と再読み込みの共通の手順（[ADR 0096](v2.1/decisions/0096-one-load-procedure.md)） | なし |
 | `hook/` | コールバック（`mod`）、デバッグ行のリング（`debug`）、記憶イベントのリング（`record`）、単一インスタンス（`instance`）、メッセージループ（`message_loop`） | `mod` / `instance` / `message_loop` |
 | `sender.rs` | `SendInput` のバッチ送出と注入マーカー（ADR 0006） | あり |
 | `window.rs` | 前面ウィンドウの exe 名のキャッシュ（`SetWinEventHook`、ADR 0065） | あり |
