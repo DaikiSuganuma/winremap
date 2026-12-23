@@ -248,7 +248,8 @@ record_play  = "F10"
         <tr>
           <td><code>delay_ms</code></td>
           <td>Pause between the commands of a macro, in milliseconds (0–15). Leave it at 0
-            unless an app is dropping strokes; 8 is enough for the WinUI Notepad. It paces
+            unless an app is dropping strokes. Start with 8 and raise it if some still go missing;
+            the current WinUI Notepad needs 15. It paces
             replayed recordings too. The <code>--macro-delay</code> command-line flag overrides
             it for experiments.</td>
         </tr>

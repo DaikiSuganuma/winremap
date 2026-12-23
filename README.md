@@ -181,8 +181,9 @@ complete examples.
   first chord is swallowed and the next keystroke completes the binding.
   An array RHS (`["C-Home", "C-S-End"]`, up to 8) taps each chord in order.
 - `[macro]` `delay_ms = 8` (0-15) paces macro strokes for apps that
-  drop burst-injected input (e.g. the WinUI Notepad); the `--macro-delay`
-  CLI flag overrides it for experiments. The same section configures macro
+  drop burst-injected input. If strokes still go missing, raise it: the
+  current WinUI Notepad needs `15`. The `--macro-delay` CLI flag overrides it
+  for experiments. The same section configures macro
   recording (below).
 - Config errors are reported with line numbers, all at once. Reloading a
   broken config from the tray keeps the previous working config.
@@ -232,6 +233,10 @@ What is worth knowing before relying on it:
   you disable WinRemap or reload the config — the keys that would end it
   come from that file.
 - `delay_ms` paces a replay just as it paces a config macro.
+- **Known issue:** with `delay_ms` set, do not press Ctrl, Alt, Shift or Win
+  until a replay has finished (at most 0.3 seconds). The commands still to
+  come reach the application combined with the key you are holding, so a
+  recorded letter can arrive as a shortcut such as Select All.
 
 ### IME status indicator (optional)
 
