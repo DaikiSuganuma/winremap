@@ -126,6 +126,8 @@ winget / scoop のマニフェストは公式 Releases の資産（URL と SHA25
 
 > 初回提出のみ審査に時間がかかる。README / ヘルプサイトの「パッケージマネージャーから入れる」記述は、マニフェストがマージされて初めて実際に解決するようになる。
 
+> **2026-12-24 実施（v2.0.0）**: [PR #515699](https://github.com/microsoft/winget-pkgs/pull/515699) を出した。1.0.1 との差は同じ 7 行で、経路も同じ（fork のブランチ `winremap-2.0.0` へ Contents API で 3 本、読み戻して一致）。DLL チェック（両方の exe とも空）、`winget validate`（成功）、公開 URL から落とした `winremap-setup.exe` の SHA256 の一致を確認した。`winget install --manifest` は実行していない。**マージ待ち。**
+
 > **2026-09-14 実施（v1.0.1）**: [PR #434307](https://github.com/microsoft/winget-pkgs/pull/434307) を新規に出した。`manifests/d/DaikiSuganuma/WinRemap/1.0.1/` を足す形で、1.0.0 のマニフェストとの差は **7 行**（`PackageVersion` ×3・`ReleaseDate`・`InstallerUrl`・`InstallerSha256`・`ReleaseNotesUrl`）。`ProductCode` は据え置き。提出前に 0. の DLL チェック（`winremap.exe`・`winremap-setup.exe` とも出力が空）、`winget validate`（成功）、公開 URL から落とした `winremap-setup.exe` の SHA256 が manifest と `SHA256SUMS` の両方に一致することを確認した。経路は 1.0.0 と同じ（fork の master `237a387` が上流の祖先であることを `compare` API で確認 → ブランチ `winremap-1.0.1` → Contents API で 3 本 → 読み戻して control copy とバイト単位で一致）。**`winget install --manifest` は実行していない**ので、PR のチェックリストのその項目は空欄で出した。
 >
 > **2026-09-14 06:54 UTC マージ**（`Validation-Completed`・`Moderator-Approved`・`Publish-Pipeline-Succeeded`）。提出当日である。2026-09-15 に `winget show --id DaikiSuganuma.WinRemap --source winget` がバージョン 1.0.1 を返すことを確認した。
@@ -219,6 +221,8 @@ Partner Center の製品は登録済みで、**これらの値は変えてはな
    >
    > 1. **通過の連絡を見たら、他の何よりも先に P-9 を回す。** Microsoft Store の「アプリの更新」を切れれば確実だが、**この設定には管理者権限が要る**（2026-08-10、Windows 11 Pro 26200 で、オーナーの権限では切れなかった）。**切れない機械では速さだけが頼りである** — 0.8.0 が測れたのもそれによる。切れる機械なら切り、**P-8 まで終わったら戻すこと**（この設定は Store のすべてのアプリに効く）
    > 2. **更新の前に、設定 → アプリ → スタートアップで自動起動をオンにしておく。** P-9 の通過条件④は「自動起動の設定が保たれる」だが、**既定のオフのままでは「オフがオフのまま」で何も測れない**
+
+> **2026-12-24 準備（v2.0.0）**: Release の公開後に `winremap-2.0.0.msix`（9,568,320 バイト・未署名・`2.0.0.0`）を作った。SHA256 と掲載情報の差分は [v2.0 の差分ノート](./v2.0/notes/20261224_store-listing-2.0.0.md)。**この版は「説明」の 1 文も書き換える**（通信のコードについての文が 2.0 では正しくないため）。**提出はオーナー。未提出。**
 
 > **2026-09-14 実施（v1.0.1）**: Release を公開したあと（05:46:46 UTC）、**`v1.0.1` を git worktree へ取り出してそこで** `build.ps1 -Pack` を回し、`winremap-1.0.1.msix`（**4,320,420 バイト**・**未署名**・`Identity/@Version` = `1.0.1.0`・Publisher は `CN=38CDEE8D-…`・`PublisherDisplayName` は `SUGANUMA Daiki`・`x64`・`resources.pri` 3,664 バイト・`altform-unplated` × 6）を作り、本体の `packaging\msix\out\` へ複製した。SHA256 は `e3477060…`（全桁は [v1.0.1 の差分ノート](./v1.0.1/notes/20260914_store-listing-1.0.1.md) §2）。`privacy.html` は日英とも 200。**worktree を使ったのは、受け入れで開発者登録した 1.0.1 が本体の `packaging\msix\layout` から動いていたため**で、`build.ps1` はこのフォルダーを作り直すので、本体で回すと登録した版が動かなくなる。掲載情報で書き換えるのは「このバージョンの新機能」の 1 欄だけ。**同日オーナーが Partner Center へ提出。**
 >

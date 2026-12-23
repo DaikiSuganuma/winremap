@@ -100,4 +100,4 @@
 | [0092](v2.0/decisions/0092-gpui-component.md) | gpui の窓の部品に gpui-component を使う | v2.0 | 承認 |
 | [0093](v2.0/decisions/0093-gui-drawing-layer.md) | GUI を「知っていること」と「描くこと」に分け、ツールキットの名前は描く側のディレクトリにだけ書く | v2.0 | 承認 |
 | [0094](v2.0/decisions/0094-remove-egui.md) | egui・eframe のフォーク・フィーチャー `gpui-gui` を外し、gpui の窓を既定にする | v2.0 | 承認 |
-| [0095](v2.0/decisions/0095-headless-while-no-window.md) | 窓が 1 枚も無い間は、gpui を「窓なし」の状態に切り替える | v2.0 | 承認待ち |
+| [0095](v2.0/decisions/0095-headless-while-no-window.md) | 窓が 1 枚も無い間は、gpui を「窓なし」の状態に切り替える | v2.0 | 承認 |
