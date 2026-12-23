@@ -6,7 +6,8 @@
 //!   windows are wanted; [`wake`] asks this thread to bring the screen in
 //!   line with them. Nothing here decides that a window should exist.
 //! * **Nothing polls.** With every window closed the thread is parked on the
-//!   wake channel.
+//!   wake channel, and gpui's own per-frame thread is stopped ([`rest`],
+//!   ADR 0095).
 //!
 //! No `unsafe` in this file (invariant 3).
 
@@ -18,8 +19,8 @@ use std::sync::atomic::Ordering;
 use futures_channel::mpsc;
 use futures_util::StreamExt as _;
 use gpui::{
-    AnyWindowHandle, App, Bounds, Pixels, QuitMode, Size, TitlebarOptions, WindowBounds,
-    WindowOptions, prelude::*, px, size,
+    AnyWindowHandle, App, Bounds, GraphicalEnvironment, Pixels, QuitMode, Size, TitlebarOptions,
+    WindowBounds, WindowOptions, WindowingRequest, prelude::*, px, size,
 };
 
 use gpui_component::{Root, Theme};
@@ -109,6 +110,9 @@ pub(in crate::gui) fn run_loop() {
                             closed_by_user(which);
                         }
                     }
+                    // `rest` has to wait until gpui is done removing the
+                    // window, so it runs from the wake rather than here.
+                    wake();
                 }
             })
             .detach();
@@ -168,9 +172,36 @@ fn reconcile(open: &Shared, cx: &mut App) {
             _ => {}
         }
     }
+    rest(open, cx);
+}
+
+/// Stops what gpui keeps running for windows once there are none.
+///
+/// Its vsync thread wakes on every frame of the display for as long as the
+/// platform is "windowed", with or without a window: 1% of a core, for ever,
+/// in a program that spends its life with both windows closed (ADR 0095).
+/// Headless is gpui's name for the state without that thread and without the
+/// GPU session; [`open_window`] leaves it again.
+fn rest(open: &Shared, cx: &mut App) {
+    let wanted = CONFIG_OPEN.load(Ordering::SeqCst) || log::is_open();
+    let on_screen = [Which::Config, Which::Log]
+        .into_iter()
+        .any(|which| open.borrow_mut().slot(which).is_some());
+    if wanted || on_screen || cx.graphical_environment().is_none() {
+        return;
+    }
+    // Refused while gpui still counts a window. Nothing is lost: closing that
+    // window wakes this thread again.
+    cx.request_windowing(WindowingRequest::Headless).detach();
 }
 
 fn open_window(which: Which, open: &Shared, cx: &mut App) {
+    if cx.graphical_environment().is_none() {
+        // Applied before this returns on Windows. If the GPU cannot be had,
+        // opening the window below fails and says so.
+        cx.request_windowing(WindowingRequest::Windowed(GraphicalEnvironment::detect()))
+            .detach();
+    }
     let texts = i18n::t();
     let (title, [width, height]) = match which {
         Which::Config => (texts.config_window_title, theme::CONFIG_WINDOW),
