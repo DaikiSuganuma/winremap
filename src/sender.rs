@@ -150,11 +150,37 @@ impl<const N: usize> Batch<N> {
     }
 }
 
+#[cfg(test)]
+impl<const N: usize> Batch<N> {
+    /// What the batch would send: `v` / `^` for down and up, the key, and
+    /// whether it is remap output rather than compensation.
+    fn stream(&self) -> Vec<(char, u16, bool)> {
+        self.inputs[..self.len]
+            .iter()
+            .map(|input| {
+                // SAFETY: every INPUT in a batch is built by `key_input`,
+                // which fills the keyboard variant of the union.
+                let key = unsafe { input.Anonymous.ki };
+                let up = key.dwFlags.contains(KEYEVENTF_KEYUP);
+                (
+                    if up { '^' } else { 'v' },
+                    key.wVk.0,
+                    key.dwExtraInfo == MARKER_REMAP,
+                )
+            })
+            .collect()
+    }
+}
+
 /// Emits the press of an exact-rule target: lifts the held modifiers the
 /// chord does not want, presses the ones it needs, then the target key
 /// (ADR 0005). `adjustment` is what the engine decided for this press
 /// ([`winremap::keymap::sides::exact_adjustment`]) and will undo on release.
 pub fn send_exact_down(target: KeyCombo, adjustment: ModAdjustment) {
+    exact_down(target, adjustment).send();
+}
+
+fn exact_down(target: KeyCombo, adjustment: ModAdjustment) -> Batch<CHORD_BATCH> {
     let mut batch = Batch::<CHORD_BATCH>::new();
 
     // The original chord key was suppressed, so without a mask the injected
@@ -171,7 +197,7 @@ pub fn send_exact_down(target: KeyCombo, adjustment: ModAdjustment) {
         batch.push(key_input(vk, false, MARKER_COMPENSATION));
     }
     batch.push(key_input(target.vk, false, MARKER_REMAP));
-    batch.send();
+    batch
 }
 
 /// Auto-repeat of an already-pressed exact-rule target: modifiers were
@@ -186,6 +212,14 @@ pub fn send_exact_repeat(target_vk: u16) {
 /// to match what is still physically held (`still_held`, which the user may
 /// have changed while the remapped key was down).
 pub fn send_exact_up(target: KeyCombo, adjustment: ModAdjustment, still_held: SideMods) {
+    exact_up(target, adjustment, still_held).send();
+}
+
+fn exact_up(
+    target: KeyCombo,
+    adjustment: ModAdjustment,
+    still_held: SideMods,
+) -> Batch<CHORD_BATCH> {
     let mut batch = Batch::<CHORD_BATCH>::new();
     batch.push(key_input(target.vk, true, MARKER_REMAP));
     for vk in class_left_vks(adjustment.added) {
@@ -198,7 +232,7 @@ pub fn send_exact_up(target: KeyCombo, adjustment: ModAdjustment, still_held: Si
             batch.push(key_input(vk, false, MARKER_COMPENSATION));
         }
     }
-    batch.send();
+    batch
 }
 
 fn push_menu_mask<const N: usize>(batch: &mut Batch<N>) {
@@ -211,10 +245,14 @@ fn push_menu_mask<const N: usize>(batch: &mut Batch<N>) {
 /// release and this emits `[mask, up]` as one ordered batch. The up carries
 /// `MARKER_REMAP` so the hook's modifier tracking follows it (ADR 0015).
 pub fn send_masked_modifier_up(vk: u16) {
+    masked_modifier_up(vk).send();
+}
+
+fn masked_modifier_up(vk: u16) -> Batch<CHORD_BATCH> {
     let mut batch = Batch::<CHORD_BATCH>::new();
     push_menu_mask(&mut batch);
     batch.push(key_input(vk, true, MARKER_REMAP));
-    batch.send();
+    batch
 }
 
 /// Bare-key rule output: substitute the key only, leave modifiers alone
@@ -279,10 +317,7 @@ fn send_chords<const N: usize>(sequence: &[KeyCombo], held: SideMods) {
     let mut batch = Batch::<N>::new();
     let mut current = held;
     for combo in sequence {
-        let (release, press) = plan_transition(current, combo.mods);
-        current = transition_mods(&mut batch, current, release, press);
-        batch.push(key_input(combo.vk, false, MARKER_REMAP));
-        batch.push(key_input(combo.vk, true, MARKER_REMAP));
+        current = push_tap(&mut batch, current, *combo);
         // Paced mode flushes per stroke and waits, giving slow apps time to
         // process each chord (ADR 0018). Physical input cannot overtake the
         // macro: it stays blocked while this callback runs.
@@ -292,10 +327,25 @@ fn send_chords<const N: usize>(sequence: &[KeyCombo], held: SideMods) {
             std::thread::sleep(std::time::Duration::from_millis(u64::from(delay_ms)));
         }
     }
-    // Restore the physically held state: drop synthesized sides, re-press
-    // held ones we released along the way.
-    let release = current & !held;
-    let press = held & !current;
-    transition_mods(&mut batch, current, release, press);
+    push_restore(&mut batch, current, held);
     batch.send();
 }
+
+/// One command of a macro: the modifiers it needs, then the key down and up.
+/// Returns the side state it leaves behind.
+fn push_tap<const N: usize>(batch: &mut Batch<N>, current: SideMods, combo: KeyCombo) -> SideMods {
+    let (release, press) = plan_transition(current, combo.mods);
+    let current = transition_mods(batch, current, release, press);
+    batch.push(key_input(combo.vk, false, MARKER_REMAP));
+    batch.push(key_input(combo.vk, true, MARKER_REMAP));
+    current
+}
+
+/// Restores the physically held state after a macro: drop synthesized sides,
+/// re-press held ones we released along the way.
+fn push_restore<const N: usize>(batch: &mut Batch<N>, current: SideMods, held: SideMods) {
+    transition_mods(batch, current, current & !held, held & !current);
+}
+
+#[cfg(test)]
+mod tests;
