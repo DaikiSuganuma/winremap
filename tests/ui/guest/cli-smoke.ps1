@@ -15,20 +15,8 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\cli-smoke.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-function Say([string]$s) { $lines.Add($s) }
-# $Ok is deliberately untyped. `-match` against an array returns the matching
-# elements rather than a boolean, and a [bool] parameter then throws mid-run,
-# which loses every check after it, including the ones that would have failed.
-# Anything truthy that came back counts as a pass; an empty result does not.
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-28} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 Add-Type -TypeDefinition @'
 using System;
@@ -180,9 +168,4 @@ Check "silent-launch-no-window" ($mine.Count -eq 0) `
     "no console and no window from a double-click style launch (v0.2 A-1, B0-11)"
 
 Stop-WinRemap
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

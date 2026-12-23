@@ -14,16 +14,9 @@ param([int]$Reps = 10, [string]$Out = "C:\Test\winapp-probe.txt")
 $ErrorActionPreference = "Continue"
 $env:Path = $env:Path + ';' + $env:LOCALAPPDATA + '\Microsoft\WindowsApps'
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-function Check([string]$name, [bool]$ok, [string]$detail) {
-    $checks[$name] = $ok
-    Say ("CHECK {0,-26} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $Out -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+$outPath = $Out
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 # --- winapp helpers -------------------------------------------------------
 # One [string[]] parameter, not ValueFromRemainingArguments: an array handed to
@@ -394,11 +387,6 @@ Check "P6a-visible-right-click" ($menuAfter) "right-clicking the promoted icon o
 
 # =========================================================================
 Say ""
-Say ("=== P7 wall clock: {0:mm\:ss} for the whole probe ===" -f $total.Elapsed)
+Say ("=== P7 wall clock: {0:mm\:ss} for the whole probe ===" -f $reportClock.Elapsed)
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

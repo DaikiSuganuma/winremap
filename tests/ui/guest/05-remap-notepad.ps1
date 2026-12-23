@@ -32,20 +32,8 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\05-remap-notepad.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-# $Ok is deliberately untyped, as in the other guest scripts: `-match` against
-# an array returns the matching elements rather than a boolean, and a [bool]
-# parameter then throws mid-run, losing every check after it.
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-30} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
 . "$PSScriptRoot\winapp-helpers.ps1"
@@ -326,13 +314,6 @@ foreach ($n in @($controlAfter | Where-Object { $controlBefore -notcontains $_ }
 Check "the-check-can-see-the-panel" ($controlHits.Count -gt 0) `
     $(if ($controlHits.Count) { "Notepad's own Ctrl+H opened it: " + ($controlHits -join ', ') } else { "the panel did not appear even with no remapper - the assertion above proves nothing" })
 
-Say ""
-Say ("=== wall clock: {0:mm\:ss} ===" -f $total.Elapsed)
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

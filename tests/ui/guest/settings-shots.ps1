@@ -15,25 +15,10 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\91-settings-shots.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-function Say([string]$s) { $lines.Add($s) }
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
-Add-Type -AssemblyName System.Drawing
-
-function Save-Shot([string]$path, $w) {
-    if (-not $w) { Say "  no window to photograph for $path"; return }
-    $r = $w.Current.BoundingRectangle
-    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
-    Say ("  screenshot: $path  " + [int]$r.Width + "x" + [int]$r.Height)
-}
 
 Start-App "C:\Test\uitest.toml" | Out-Null
 Say ("winremap running: " + [bool](Get-Process winremap -ErrorAction SilentlyContinue))
@@ -87,9 +72,6 @@ Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorA
 
 # Two things the pictures depend on, so a run that photographed the wrong
 # thing says so instead of handing back four plausible images.
-Say ("CHECK window-opened                " + $(if ($w) { "pass" } else { "FAIL" }))
-Say ("CHECK edit-mode-entered            " + $(if ($entered) { "pass" } else { "FAIL" }))
-if ($w -and $entered) { Say "RESULT: 2 of 2 checks passed" }
-else { Say "RESULT: fewer than 2 of 2 checks passed"; Say "FAILED: see the CHECK lines" }
-Flush
-exit 0
+Check "window-opened" $w ""
+Check "edit-mode-entered" $entered ""
+Complete-Report

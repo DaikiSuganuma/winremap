@@ -20,22 +20,10 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\log-view.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-function Say([string]$s) { $lines.Add($s) }
-# $Ok is deliberately untyped, as in the other guest scripts: `-match` against
-# an array returns the matching elements rather than a boolean, and a [bool]
-# parameter then throws mid-run, losing every check after it.
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-34} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
-Add-Type -AssemblyName System.Drawing
 
 # The log draws these; a literal here would be mangled by CP932.
 $DOWN = [string][char]0x2193
@@ -58,18 +46,6 @@ function Set-Toggle($e) {
         return $true
     }
     catch { Click-Element $e; return $true }
-}
-
-function Save-Shot([string]$path, $w) {
-    if (-not $w) { return }
-    $r = $w.Current.BoundingRectangle
-    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
-    Say ("  screenshot: $path  " + [int]$r.Width + "x" + [int]$r.Height)
 }
 
 function Say-Lines([string]$label, $texts) {
@@ -314,9 +290,4 @@ foreach ($l in $silent) { Say ("  Q| " + $l) }
 Check "no-debug-means-no-console-output" ($silent.Count -eq 0) `
     "without --debug the same keys print nothing at all"
 
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

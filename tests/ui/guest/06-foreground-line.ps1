@@ -54,38 +54,11 @@ $outPath = "C:\Test\06-foreground-line.txt"
 # not "happened slowly".
 $DEADLINE_MS = 10000
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-34} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
 . "$PSScriptRoot\winapp-helpers.ps1"
-Add-Type -AssemblyName System.Drawing
-
-# The pixels, for the one question the UI Automation tree cannot answer about
-# itself: whether the window is *showing* a line that the tree does not carry.
-# Those are two different defects with two different owners - the report never
-# happened (ours) or the accessibility tree went stale (the GUI toolkit's) -
-# and they look identical from a script that only reads the tree.
-function Save-Shot([string]$path, $w) {
-    if (-not $w) { Say ("  screenshot: no window for " + $path); return }
-    $r = $w.Current.BoundingRectangle
-    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose()
-    $bmp.Dispose()
-    Say ("  screenshot: $path  " + [int]$r.Width + "x" + [int]$r.Height)
-}
 
 Say ("winapp " + (W @("--version")).Text)
 Say ("started " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
@@ -238,6 +211,11 @@ Say ("  waited " + $got.Ms + " ms")
 Say-Reports "after the switch" $got.Lines
 # Taken while Notepad is still in front, which is the state under test: what
 # the window is showing at the moment the tree says nothing arrived.
+# The pixels, for the one question the UI Automation tree cannot answer about
+# itself: whether the window is *showing* a line that the tree does not carry.
+# Those are two different defects with two different owners - the report never
+# happened (ours) or the accessibility tree went stale (the GUI toolkit's) -
+# and they look identical from a script that only reads the tree.
 Save-Shot "C:\Test\foreground-line-switched.png" (Get-WindowLike "*log*")
 $script:withWindow = ($got.Count -ge 1)
 Check "the-switch-is-reported" $script:withWindow `
@@ -374,11 +352,4 @@ else {
 }
 Say ("VERDICT: " + $verdict)
 
-Say ""
-Say ("=== wall clock: {0:mm\:ss} ===" -f $total.Elapsed)
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report
