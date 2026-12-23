@@ -29,80 +29,21 @@ use gpui_component::{
 
 use super::parts::{Labels, icon, own_note, section, weak};
 use super::{SettingsWindow, panes};
+use crate::gui::config_window::edit_state::{AppList, EditState, Notice};
+use crate::gui::config_window::fields::{Dial, Field, dial_slot, slot};
 use crate::gui::config_window::labels::keymap_draft_label;
 use crate::gui::config_window::notation::{Notation, NotationCheck, check_notation};
-use crate::gui::config_window::{
-    CAPTURE_DELAY, Capture, CaptureTarget, Notice, PendingAction, Selection,
-};
+use crate::gui::config_window::{PendingAction, Selection};
 use crate::gui::gpui::look;
 use crate::gui::icons::Icon;
 use crate::i18n;
 use crate::theme::{self, CELL_PAD, NOTE_GAP};
-use winremap::config::draft::{ConfigDraft, KeymapDraft, RuleDraft};
+use winremap::config::draft::{ConfigDraft, KeymapDraft};
 use winremap::ime_indicator_settings::{
     IndicatorSettings, MAX_INDICATOR_DURATION_MS, MAX_INDICATOR_SIZE, MIN_INDICATOR_DURATION_MS,
     MIN_INDICATOR_SIZE, parse_hex_color,
 };
 use winremap::keymap::{MAX_MACRO_DELAY_MS, SPECIAL_KEY_NAMES};
-
-/// A text value of the draft that has a box on screen.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Field {
-    Name(usize),
-    App(usize, usize),
-    Exclude(usize, usize),
-    RuleInput(usize, usize),
-    RuleOutput(usize, usize),
-    RecordStart,
-    RecordStop,
-    RecordPlay,
-    Triggers,
-    CursorColor,
-}
-
-/// A numeric value of the draft that has a slider on screen.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Dial {
-    Delay,
-    Duration,
-    Size,
-    Opacity,
-}
-
-/// Where a field's text lives in the draft; `None` once its row is gone.
-fn slot(draft: &mut ConfigDraft, field: Field) -> Option<&mut String> {
-    match field {
-        Field::Name(k) => draft.keymaps.get_mut(k).map(|keymap| &mut keymap.name),
-        Field::App(k, i) => draft.keymaps.get_mut(k)?.application.get_mut(i),
-        Field::Exclude(k, i) => draft.keymaps.get_mut(k)?.exclude.get_mut(i),
-        Field::RuleInput(k, i) => draft
-            .keymaps
-            .get_mut(k)?
-            .rules
-            .get_mut(i)
-            .map(|rule| &mut rule.input),
-        Field::RuleOutput(k, i) => draft
-            .keymaps
-            .get_mut(k)?
-            .rules
-            .get_mut(i)
-            .map(|rule| &mut rule.output),
-        Field::RecordStart => Some(&mut draft.macro_record.start),
-        Field::RecordStop => Some(&mut draft.macro_record.stop),
-        Field::RecordPlay => Some(&mut draft.macro_record.play),
-        Field::Triggers => Some(&mut draft.ime.trigger_keys),
-        Field::CursorColor => Some(&mut draft.ime.cursor_color),
-    }
-}
-
-fn dial_slot(draft: &mut ConfigDraft, dial: Dial) -> &mut String {
-    match dial {
-        Dial::Delay => &mut draft.macro_delay,
-        Dial::Duration => &mut draft.ime.duration_ms,
-        Dial::Size => &mut draft.ime.size,
-        Dial::Opacity => &mut draft.ime.opacity,
-    }
-}
 
 /// The boxes and sliders currently on screen, each with the subscription
 /// that writes its changes into the draft. Dropping an entry ends both.
@@ -137,10 +78,10 @@ impl SettingsWindow {
     fn reshape(
         &mut self,
         cx: &mut Context<Self>,
-        change: impl FnOnce(&mut ConfigDraft, &mut Selection),
+        change: impl FnOnce(&mut EditState, &mut Selection),
     ) {
         if let Some(edit) = self.state.edit.as_mut() {
-            change(&mut edit.draft, &mut self.state.selection);
+            change(edit, &mut self.state.selection);
         }
         self.inputs.clear();
         cx.notify();
@@ -231,30 +172,14 @@ impl SettingsWindow {
         let Some(edit) = self.state.edit.as_mut() else {
             return;
         };
-        let Some(pending) = edit.capture.as_ref() else {
+        if edit.capture.is_none() {
             return;
-        };
-        if pending.deadline <= Instant::now() {
-            // Asked directly rather than read from the hook's cache: that
-            // cache is a thread_local belonging to the message loop, and
-            // this is the GUI thread (ADR 0065). The call is the safe public
-            // surface of `window` — no unsafe enters the GUI (invariant 3).
-            let exe = crate::window::query_foreground_exe();
-            let list =
-                edit.draft
-                    .keymaps
-                    .get_mut(pending.keymap)
-                    .map(|keymap| match pending.target {
-                        CaptureTarget::Apps => &mut keymap.application,
-                        CaptureTarget::Exclude => &mut keymap.exclude,
-                    });
-            if let Some(list) = list
-                && !exe.is_empty()
-                && !list.iter().any(|app| app.eq_ignore_ascii_case(&exe))
-            {
-                list.push(exe);
-            }
-            edit.capture = None;
+        }
+        // Asked directly rather than read from the hook's cache: that cache
+        // is a thread_local belonging to the message loop, and this is the
+        // GUI thread (ADR 0065). The call is the safe public surface of
+        // `window` — no unsafe enters the GUI (invariant 3).
+        if edit.finish_capture(Instant::now(), crate::window::query_foreground_exe) {
             self.inputs.clear();
         }
         cx.notify();
@@ -398,10 +323,7 @@ impl SettingsWindow {
                 .child(
                     tool_button("keymap-add", Icon::Plus, texts.config_keymap_add).on_click(
                         cx.listener(|this, _, _, cx| {
-                            this.reshape(cx, |draft, selection| {
-                                draft.keymaps.push(KeymapDraft::default());
-                                *selection = Selection::Keymap(draft.keymaps.len() - 1);
-                            });
+                            this.reshape(cx, |edit, selection| edit.add_keymap(selection));
                         }),
                     ),
                 )
@@ -410,16 +332,8 @@ impl SettingsWindow {
                         .disabled(selected.is_none())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let Some(index) = selected else { return };
-                            this.reshape(cx, |draft, selection| {
-                                if index >= draft.keymaps.len() {
-                                    return;
-                                }
-                                draft.keymaps.remove(index);
-                                *selection = if draft.keymaps.is_empty() {
-                                    Selection::General
-                                } else {
-                                    Selection::Keymap(index.min(draft.keymaps.len() - 1))
-                                };
+                            this.reshape(cx, |edit, selection| {
+                                edit.remove_keymap(index, selection);
                             });
                         })),
                 )
@@ -428,11 +342,8 @@ impl SettingsWindow {
                         .disabled(!selected.is_some_and(|index| index > 0))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let Some(index) = selected else { return };
-                            this.reshape(cx, |draft, selection| {
-                                if index > 0 && index < draft.keymaps.len() {
-                                    draft.keymaps.swap(index - 1, index);
-                                    *selection = Selection::Keymap(index - 1);
-                                }
+                            this.reshape(cx, |edit, selection| {
+                                edit.move_keymap_up(index, selection);
                             });
                         })),
                 )
@@ -441,11 +352,8 @@ impl SettingsWindow {
                         .disabled(!selected.is_some_and(|index| index + 1 < count))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let Some(index) = selected else { return };
-                            this.reshape(cx, |draft, selection| {
-                                if index + 1 < draft.keymaps.len() {
-                                    draft.keymaps.swap(index, index + 1);
-                                    *selection = Selection::Keymap(index + 1);
-                                }
+                            this.reshape(cx, |edit, selection| {
+                                edit.move_keymap_down(index, selection);
                             });
                         })),
                 ),
@@ -492,13 +400,7 @@ impl SettingsWindow {
                 labels,
                 keymap.application.len(),
                 move |i| Field::App(index, i),
-                move |draft, i| {
-                    if let Some(keymap) = draft.keymaps.get_mut(index)
-                        && i < keymap.application.len()
-                    {
-                        keymap.application.remove(i);
-                    }
-                },
+                move |edit, i| edit.remove_app(index, AppList::Apps, i),
                 window,
                 cx,
             ));
@@ -518,27 +420,16 @@ impl SettingsWindow {
                             .icon(icon(Icon::Plus))
                             .label(texts.config_add_app)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.reshape(cx, |draft, _| {
-                                    if let Some(keymap) = draft.keymaps.get_mut(index) {
-                                        keymap.application.push(String::new());
-                                    }
-                                });
+                                this.reshape(cx, |edit, _| edit.add_app(index, AppList::Apps));
                             })),
                     )
-                    .child(self.capture_button("app-capture", index, CaptureTarget::Apps, cx))
+                    .child(self.capture_button("app-capture", index, AppList::Apps, cx))
                     .child(
                         Button::new("app-all")
                             .icon(icon(Icon::Apps))
                             .label(texts.config_target_all_apps)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.reshape(cx, |draft, _| {
-                                    // Replaces rather than appends: "*" beside
-                                    // exe names is a validation error, not a
-                                    // wider list (config-spec §3).
-                                    if let Some(keymap) = draft.keymaps.get_mut(index) {
-                                        keymap.application = vec!["*".to_owned()];
-                                    }
-                                });
+                                this.reshape(cx, |edit, _| edit.target_all_apps(index));
                             })),
                     ),
             );
@@ -559,13 +450,7 @@ impl SettingsWindow {
                     labels,
                     keymap.exclude.len(),
                     move |i| Field::Exclude(index, i),
-                    move |draft, i| {
-                        if let Some(keymap) = draft.keymaps.get_mut(index)
-                            && i < keymap.exclude.len()
-                        {
-                            keymap.exclude.remove(i);
-                        }
-                    },
+                    move |edit, i| edit.remove_app(index, AppList::Exclude, i),
                     window,
                     cx,
                 ))
@@ -580,22 +465,15 @@ impl SettingsWindow {
                                 .icon(icon(Icon::Plus))
                                 .label(texts.config_add_app)
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.reshape(cx, |draft, _| {
-                                        if let Some(keymap) = draft.keymaps.get_mut(index) {
-                                            keymap.exclude.push(String::new());
-                                        }
+                                    this.reshape(cx, |edit, _| {
+                                        edit.add_app(index, AppList::Exclude)
                                     });
                                 })),
                         )
                         // Same capture, other list: naming the app in front
                         // is how a keymap learns an exe name, whichever list
                         // it is going on (owner decision 2026-07-26).
-                        .child(self.capture_button(
-                            "exclude-capture",
-                            index,
-                            CaptureTarget::Exclude,
-                            cx,
-                        )),
+                        .child(self.capture_button("exclude-capture", index, AppList::Exclude, cx)),
                 );
         }
 
@@ -619,11 +497,7 @@ impl SettingsWindow {
                         .icon(icon(Icon::Plus))
                         .label(texts.config_add_rule)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.reshape(cx, |draft, _| {
-                                if let Some(keymap) = draft.keymaps.get_mut(index) {
-                                    keymap.rules.push(RuleDraft::default());
-                                }
-                            });
+                            this.reshape(cx, |edit, _| edit.add_rule(index));
                         })),
                 )
                 .child(key_names_help("key-names-rules")),
@@ -638,7 +512,7 @@ impl SettingsWindow {
         labels: &Labels,
         count: usize,
         field: impl Fn(usize) -> Field,
-        remove: impl Fn(&mut ConfigDraft, usize) + Copy + 'static,
+        remove: impl Fn(&mut EditState, usize) + Copy + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -651,7 +525,7 @@ impl SettingsWindow {
                     .child(edit_slot(Some(280.0)).child(mono_box(&input, 260.0, cx)))
                     .child(row_delete(("row-delete", i)).on_click(cx.listener(
                         move |this, _, _, cx| {
-                            this.reshape(cx, |draft, _| remove(draft, i));
+                            this.reshape(cx, |edit, _| remove(edit, i));
                         },
                     ))),
             );
@@ -724,13 +598,7 @@ impl SettingsWindow {
                     )
                     .child(row_delete(("rule-delete", i)).on_click(cx.listener(
                         move |this, _, _, cx| {
-                            this.reshape(cx, |draft, _| {
-                                if let Some(keymap) = draft.keymaps.get_mut(index)
-                                    && i < keymap.rules.len()
-                                {
-                                    keymap.rules.remove(i);
-                                }
-                            });
+                            this.reshape(cx, |edit, _| edit.remove_rule(index, i));
                         },
                     ))),
             );
@@ -789,7 +657,7 @@ impl SettingsWindow {
         &mut self,
         id: &'static str,
         index: usize,
-        target: CaptureTarget,
+        target: AppList,
         cx: &mut Context<Self>,
     ) -> Button {
         let texts = i18n::t();
@@ -815,11 +683,7 @@ impl SettingsWindow {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     crate::gui::log::action(i18n::t().config_capture_app);
                     if let Some(edit) = this.state.edit.as_mut() {
-                        edit.capture = Some(Capture {
-                            keymap: index,
-                            target,
-                            deadline: Instant::now() + CAPTURE_DELAY,
-                        });
+                        edit.start_capture(index, target, Instant::now());
                     }
                     cx.notify();
                 })),
@@ -911,7 +775,7 @@ impl SettingsWindow {
                     .checked(enabled)
                     .on_click(cx.listener(|this, on: &bool, _, cx| {
                         let on = *on;
-                        this.reshape(cx, |draft, _| draft.ime.enabled = Some(on));
+                        this.reshape(cx, |edit, _| edit.draft.ime.enabled = Some(on));
                     })),
             ),
         );
@@ -959,7 +823,7 @@ impl SettingsWindow {
                             .checked(show_app)
                             .on_click(cx.listener(|this, on: &bool, _, cx| {
                                 let on = *on;
-                                this.reshape(cx, |draft, _| draft.ime.show_app_name = Some(on));
+                                this.reshape(cx, |edit, _| edit.draft.ime.show_app_name = Some(on));
                             })),
                     ),
                 )
@@ -986,7 +850,7 @@ impl SettingsWindow {
                     .checked(tint)
                     .on_click(cx.listener(|this, on: &bool, _, cx| {
                         let on = *on;
-                        this.reshape(cx, |draft, _| draft.ime.change_cursor_color = Some(on));
+                        this.reshape(cx, |edit, _| edit.draft.ime.change_cursor_color = Some(on));
                     })),
             ),
         );
