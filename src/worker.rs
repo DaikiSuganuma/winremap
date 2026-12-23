@@ -28,8 +28,8 @@ use std::thread::JoinHandle;
 use crate::thread_msg;
 
 pub struct Worker {
-    /// Thread id; 0 while not running. Written by the main thread and the
-    /// dying thread itself, read (wait-free) from the hook callback.
+    /// Thread id; 0 while not running. Written by the thread itself as it
+    /// comes and goes and by `stop`, read (wait-free) from the hook callback.
     thread_id: AtomicU32,
     /// Kept so `stop` can join. Only touched from the main thread.
     handle: Mutex<Option<JoinHandle<()>>>,
@@ -78,7 +78,12 @@ impl Worker {
                         return; // ready is dropped unsent; `start` sees the Err
                     }
                 };
-                let _ = ready_tx.send(thread_msg::current_thread_id());
+                // Announced from here, not by the caller: the same thread
+                // takes it down again below, so a body that ends at once
+                // cannot leave its id behind.
+                self.thread_id
+                    .store(thread_msg::current_thread_id(), Ordering::Release);
+                let _ = ready_tx.send(());
                 // A panic must stay inside this feature: the remap hook keeps
                 // running.
                 let outcome = catch_unwind(AssertUnwindSafe(|| run(&resource)));
@@ -95,8 +100,7 @@ impl Worker {
             }
         };
         match ready_rx.recv() {
-            Ok(tid) => {
-                self.thread_id.store(tid, Ordering::Release);
+            Ok(()) => {
                 if let Ok(mut slot) = self.handle.lock()
                     && let Some(old) = slot.replace(handle)
                 {
@@ -122,5 +126,55 @@ impl Worker {
         {
             let _ = handle.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn ignore(_: &str) {}
+
+    fn worker() -> &'static Worker {
+        Box::leak(Box::new(Worker::new()))
+    }
+
+    /// A body that ends at once races the caller that is still announcing
+    /// it. Whoever loses, a thread that is gone must not count as running:
+    /// nothing would ever start it again. Repeated, because it is a race.
+    #[test]
+    fn a_body_that_ends_at_once_is_not_left_running() {
+        for _ in 0..300 {
+            let worker = worker();
+            worker.start("ends-at-once", || Ok::<_, String>(()), |_| {}, ignore);
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while worker.is_running() {
+                assert!(Instant::now() < deadline, "a dead thread's id was kept");
+                std::thread::yield_now();
+            }
+            worker.stop();
+        }
+    }
+
+    #[test]
+    fn a_running_body_is_announced_and_stopped() {
+        let worker = worker();
+        worker.start(
+            "pumps",
+            || Ok::<_, String>(()),
+            |_| while thread_msg::next_thread_message().is_some() {},
+            ignore,
+        );
+        assert!(worker.is_running());
+        worker.stop();
+        assert!(!worker.is_running());
+    }
+
+    #[test]
+    fn a_resource_that_cannot_be_built_starts_nothing() {
+        let worker = worker();
+        worker.start("fails", || Err::<(), _>("no window"), |_| {}, ignore);
+        assert!(!worker.is_running());
     }
 }

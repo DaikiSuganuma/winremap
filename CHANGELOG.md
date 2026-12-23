@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it.** Moving or deleting a keymap during the three-second countdown could put
   the name on another keymap; deleting the one that asked now ends the
   countdown.
+- A config file that gets both the macro delay and the recording keys wrong is
+  told about both at once.
+- `--help` recommends the same `--macro-delay` values as the README.
+- The macro recorder and the IME indicator can be started again by a reload if
+  their thread ended the moment it started.
 
 ## [2.0.0] - 2026-12-23
 

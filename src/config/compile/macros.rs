@@ -33,6 +33,7 @@ pub(in crate::config) fn compile_macro_record(
         return None;
     }
 
+    let already_found = issues.len();
     let mut parse_field = |field: Option<&toml::Spanned<String>>, name: &str| match field {
         None => None,
         Some(spanned) => match parse_key_combo(spanned.get_ref(), layout) {
@@ -71,7 +72,7 @@ pub(in crate::config) fn compile_macro_record(
     let (Some((start, start_offset)), Some((play, play_offset))) = (start, play) else {
         // Only complain about the missing half when the present half parsed;
         // a parse error above already said what is wrong with this section.
-        if issues.is_empty() {
+        if issues.len() == already_found {
             let offset = raw
                 .record_start
                 .as_ref()

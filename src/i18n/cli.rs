@@ -97,7 +97,7 @@ OPTIONS:
         --debug            Print the log to this terminal (the same lines the
                            tray's \"Show log\" window shows)
         --macro-delay <MS> Pause between macro strokes, 0-15 ms (default 0;
-                           try 5-10 if macros misfire in some apps)
+                           try 8, then 15, if macros misfire in some apps)
     -V, --version          Print version
     -h, --help             Print this help"
         ),
@@ -115,7 +115,7 @@ OPTIONS:
         --debug            ログをこの端末に表示（トレイの「ログを表示」
                            ウィンドウと同じ内容）
         --macro-delay <MS> マクロの各ストローク間の待ち時間 0-15 ms（既定 0。
-                           特定アプリでマクロが不安定なときは 5-10 を試す）
+                           特定アプリでマクロが不安定なときは 8、だめなら 15 を試す）
     -V, --version          バージョンを表示
     -h, --help             このヘルプを表示"
         ),
