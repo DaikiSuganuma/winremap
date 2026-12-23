@@ -121,7 +121,18 @@ function Write-WindowTree([string]$titleLike, [string]$label) {
     }
     if (-not $win) { Say "WINDOW NOT FOUND"; return $null }
     Say ("window: '" + $win.Current.Name + "'")
+    # A window nobody has queried yet can look empty on the first look and
+    # full a moment later. Seen once in four runs (2026-12-23): 0 descendants
+    # four seconds after the log window opened, and its lines readable two
+    # statements further on. The likely reason, not confirmed, is that gpui
+    # builds a window's accessibility tree when something first asks for it.
+    # A window still empty after five looks is a real failure.
     $all = $win.FindAll($desc, $anything)
+    for ($look = 1; $all.Count -eq 0 -and $look -lt 5; $look++) {
+        Say ("descendants: 0 on look $look, asking again")
+        Start-Sleep -Seconds 1
+        $all = $win.FindAll($desc, $anything)
+    }
     Say ("descendants: " + $all.Count)
     $n = 0
     foreach ($e in $all) {
