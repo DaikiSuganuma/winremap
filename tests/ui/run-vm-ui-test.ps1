@@ -76,7 +76,11 @@ param(
     [switch]$DumpUia,
     # File name under this repository's .secrets (or a full path) naming the VM
     # to run against. The default is this suite's own guest, winremap-test.
-    [string]$VmConfig = "test-vm.json"
+    [string]$VmConfig = "test-vm.json",
+    # Runs this binary instead of building one, for putting an older release
+    # through the same measurement (93-idle-cpu). A check that needs the
+    # test-inject build cannot tell that it was handed another.
+    [string]$ExePath
 )
 
 Set-StrictMode -Version Latest
@@ -165,6 +169,7 @@ function Reset-Guest {
 
 function Build-Binary {
     param([bool]$TestInject)
+    if ($ExePath) { return (Resolve-Path -LiteralPath $ExePath).ProviderPath }
     # Separate target dirs: both can be needed in one run, and
     # they would otherwise overwrite each other at target\release\winremap.exe.
     #
@@ -336,6 +341,12 @@ $checks = [ordered]@{
         Diagnostic   = $true
         LeaveRunning = $true
         Files      = @("ime-manual.png")
+    }
+    # Not a check: CPU and memory with the windows open and after they are
+    # closed, for comparing two builds. Run it by name, with -ExePath for the
+    # older one.
+    "93-idle-cpu" = @{ Script = "idle-cpu.ps1"; Result = "93-idle-cpu.txt"; NeedsTray = $true
+        Diagnostic = $true
     }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
