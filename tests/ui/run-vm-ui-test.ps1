@@ -347,6 +347,7 @@ $checks = [ordered]@{
     # older one.
     "93-idle-cpu" = @{ Script = "idle-cpu.ps1"; Result = "93-idle-cpu.txt"; NeedsTray = $true
         Diagnostic = $true
+        Files      = @("idle-reopened-log.png", "idle-reopened-settings.png")
     }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
