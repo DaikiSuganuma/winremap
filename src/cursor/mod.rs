@@ -21,7 +21,7 @@
 //! of the chosen colour, so a white body takes the colour. A white border is
 //! then drawn around the shape, because the colour alone is darker than the
 //! white it replaced and would be lost on a dark application (see
-//! [`outlined`]).
+//! [`pixels::outlined`]).
 //!
 //! A cursor that comes back empty at this display's scale is read and built
 //! again from a **DPI-unaware** thread, and the reload from the registry

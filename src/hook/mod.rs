@@ -9,7 +9,7 @@
 //! runs on the thread that installed it, via its message loop.
 //!
 //! What a key event *means* is decided by the library's
-//! [`Engine`](winremap::engine::Engine) (ADR 0086): this module owns the
+//! [`Engine`] (ADR 0086): this module owns the
 //! one engine, translates each event for it, and applies what it decides —
 //! `SendInput` through `sender`, the `--debug` ring (`debug`), the recording
 //! ring (`record`), the IME indicator's poke. Nothing here decides anything

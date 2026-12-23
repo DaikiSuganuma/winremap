@@ -24,7 +24,7 @@ use windows::Win32::UI::HiDpi::{
 /// | DPI-unaware | mask-only 32×32, **26 drawn** | colour 32×32, 144 drawn |
 ///
 /// The stock I-beam is the mask-only, invert-drawn cursor that
-/// [`from_mask_only`] describes, and that shape does not survive being turned
+/// [`super::gdi::from_mask_only`] describes, and that shape does not survive being turned
 /// into a 32-bit colour bitmap: an AND=1/XOR=1 pixel has no colour to carry.
 /// The arrow is a real colour cursor with alpha, so it scales and is why only
 /// half the tint ever went missing.
@@ -58,8 +58,8 @@ impl Drop for Unscaled {
 }
 
 /// An empty cursor, told apart from a Win32 call going wrong because it is
-/// the one failure worth retrying unscaled. [`snapshot`] reports it as it is,
-/// [`tinted`] turns it into [`Trouble::SourceEmpty`].
+/// the one failure worth retrying unscaled. [`super::tint::snapshot`] reports it as it is,
+/// [`super::tint::tinted`] turns it into [`super::Trouble::SourceEmpty`].
 pub(super) const NOTHING_DRAWN: &str = "the cursor has nothing drawn in it";
 
 /// **The whole job is retried, not just the read.** A shared cursor handle is

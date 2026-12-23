@@ -6,7 +6,7 @@ use std::path::Path;
 use super::{Lang, lang};
 
 /// Only for a file named by `--config`. A missing *default* config is not an
-/// error any more — it is written (see [`created_default_config`]) — but a
+/// error any more — it is written (see [`super::created_default_config`]) — but a
 /// path the user typed is more likely a typo than a request to create it.
 pub fn no_config_file(path: &Path) -> String {
     match lang() {
