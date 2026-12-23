@@ -82,6 +82,26 @@ pub const NAV_ROW_HEIGHT: f32 = 24.0;
 /// expand/collapse, so this is the only thing that draws the hierarchy.
 pub const NAV_INDENT: f32 = 18.0;
 
+/// Room above the first row of the tree, and beside its rows and headings.
+pub const NAV_TOP_GAP: f32 = 4.0;
+pub const NAV_ROW_PAD: f32 = 6.0;
+
+/// Clear space over the tree's group heading, which is what sets the group
+/// apart from the entry above it.
+pub const NAV_HEADING_GAP: f32 = 8.0;
+
+/// Room above the first line of a detail pane and of the legend, so the two
+/// start level with each other.
+pub const PANE_TOP_GAP: f32 = 8.0;
+
+/// Between a key-notation box and the line that reads it back: close enough
+/// to belong to the box and to nothing else.
+pub const FEEDBACK_GAP: f32 = 2.0;
+
+/// Corner rounding of small filled marks: a selected tree row, a colour
+/// swatch.
+pub const MARK_ROUNDING: f32 = 2.0;
+
 /// Padding inside a highlighted box, so its fill reads as a surface rather
 /// than as ink spilled behind the text.
 pub const HIGHLIGHT_PAD: i8 = 10;
@@ -101,11 +121,49 @@ pub const LEGEND_WIDTH: f32 = 240.0;
 /// comment still has room to be read in a narrow one.
 pub const EDIT_COMMENT_WIDTH: f32 = 150.0;
 
+/// Columns and boxes of the editable tables. Each box is its column less the
+/// cells' own padding.
+pub const EDIT_APP_COLUMN: f32 = 280.0;
+pub const EDIT_APP_BOX: f32 = 260.0;
+pub const EDIT_RULE_COLUMN: f32 = 180.0;
+/// One key combination: a rule's input, a recording key.
+pub const EDIT_KEY_BOX: f32 = 160.0;
+
+/// The other boxes: a keymap's name, the IME trigger keys (a list of
+/// combinations), and a `#rrggbb`.
+pub const EDIT_NAME_BOX: f32 = 240.0;
+pub const EDIT_TRIGGERS_BOX: f32 = 220.0;
+pub const EDIT_COLOR_BOX: f32 = 100.0;
+
+/// The square showing the colour a `#rrggbb` box resolves to.
+pub const SWATCH_SIZE: f32 = 18.0;
+
+/// A read-only table's column never grows past this to fit its widest cell;
+/// a longer cell folds instead. Without a limit one long exe path would push
+/// the comment column off the pane.
+pub const MAX_COLUMN_WIDTH: f32 = 360.0;
+/// Added to a measured column: a cell exactly as wide as its text can still
+/// fold its last character.
+pub const COLUMN_SLACK: f32 = 2.0;
+/// The least a column of each read-only table takes, so short tables line up
+/// with long ones.
+pub const APP_COLUMN_MIN: f32 = 180.0;
+pub const RULE_COLUMN_MIN: f32 = 120.0;
+pub const SETTING_COLUMN_MIN: f32 = 110.0;
+
+/// The `C-` column of the notation legend.
+pub const NOTATION_PREFIX_WIDTH: f32 = 60.0;
+
 /// Width of a numeric setting's slider.
 pub const SLIDER_WIDTH: f32 = 220.0;
 
 /// Width of the key-name reference behind the `?` buttons.
 pub const KEY_HELP_WIDTH: f32 = 360.0;
+/// Its first column, which says what kind of keys the row lists.
+pub const KEY_HELP_LABEL_WIDTH: f32 = 96.0;
+
+/// Height of the upright rules between the status bar's entries.
+pub const STATUS_RULE_HEIGHT: f32 = 14.0;
 
 // ---- The log window's rows ----------------------------------------------
 

@@ -148,12 +148,6 @@ impl ConfigWindow {
         }
     }
 
-    /// Whether the detail pane is currently showing a keymap: an index a
-    /// reload left dangling shows General instead.
-    pub(in crate::gui) fn shows_rules(&self, table: &RemapTable) -> bool {
-        matches!(self.selection, Selection::Keymap(index) if table.keymaps.get(index).is_some())
-    }
-
     pub(in crate::gui) fn sync_comments(&mut self, table: Option<&Arc<RemapTable>>, path: &Path) {
         let current = table.map(|table| Arc::as_ptr(table) as usize);
         if current == self.comments_for {

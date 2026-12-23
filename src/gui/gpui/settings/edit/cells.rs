@@ -1,7 +1,7 @@
 //! What the editable panes are made of: boxes, rows, tables, and the cell
 //! that reads key notation back.
 
-use gpui::{App, Context, Div, Entity, FontWeight, Window, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, Window, div, prelude::*, px};
 use gpui_component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -10,9 +10,8 @@ use gpui_component::{
 
 use crate::gui::config_window::fields::Field;
 use crate::gui::config_window::notation::{Notation, NotationCheck, check_notation};
-use crate::gui::gpui::look;
 use crate::gui::gpui::settings::SettingsWindow;
-use crate::gui::gpui::settings::parts::{Labels, icon};
+use crate::gui::gpui::settings::parts::{Labels, icon, table_frame, table_header, table_line};
 use crate::gui::icons::Icon;
 use crate::theme::{self, CELL_PAD};
 
@@ -53,7 +52,7 @@ impl SettingsWindow {
         div()
             .flex()
             .flex_col()
-            .gap(px(2.0))
+            .gap(px(theme::FEEDBACK_GAP))
             .when(width <= 0.0, |cell| cell.w_full())
             .child(boxed(&input, width, invalid, cx))
             .children(feedback)
@@ -124,33 +123,18 @@ pub(super) fn row_delete(id: impl Into<gpui::ElementId>) -> Button {
 /// The frame and header band of an editable table, in the read-only table's
 /// look. A column with a width is that wide; one without takes the rest.
 pub(super) fn edit_table(columns: &[(&str, Option<f32>)], labels: &Labels, cx: &App) -> Div {
-    let theme = cx.theme();
-    let mut header = div()
-        .flex()
-        .bg(theme.foreground)
-        .text_color(theme.background)
-        .font_weight(FontWeight::BOLD);
+    let mut header = table_header(cx);
     for (title, width) in columns {
         header = header.child(
             edit_slot(*width)
                 .children((!title.is_empty()).then(|| labels.text((*title).to_owned()))),
         );
     }
-    div()
-        .flex()
-        .flex_col()
-        .border_1()
-        .border_color(theme.border)
-        .child(header)
+    table_frame(header, cx)
 }
 
 pub(super) fn edit_row(index: usize, cx: &App) -> Div {
-    div()
-        .flex()
-        .items_start()
-        .when(index.is_multiple_of(2), |row| {
-            row.bg(look::table_stripe(cx.theme()))
-        })
+    table_line(index, cx).items_start()
 }
 
 pub(super) fn edit_slot(width: Option<f32>) -> Div {

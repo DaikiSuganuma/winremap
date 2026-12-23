@@ -103,11 +103,6 @@ pub(super) fn cell(text: impl Into<SharedString>, tone: Tone) -> TableCell {
     }
 }
 
-/// A column never grows past this to fit its widest cell; a longer cell
-/// folds instead. Without a limit one long exe path would push the comment
-/// column off the pane.
-const MAX_COLUMN_WIDTH: f32 = 360.0;
-
 /// The shared look for every table in this window: a thin border, a
 /// reverse-coloured header row, zebra stripes, and room around the text.
 ///
@@ -123,28 +118,7 @@ pub(super) fn table(
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
-    let faces = Faces::of(cx);
-    let last = columns.len().saturating_sub(1);
-    let bold = faces.body.clone().bold();
-    let widths: Vec<Pixels> = (0..last)
-        .map(|column| {
-            let mut width = text_width(window, columns[column], &bold, faces.body_size);
-            for row in &rows {
-                let Some(cell) = row.get(column) else {
-                    continue;
-                };
-                let (face, size) = match cell.tone {
-                    Tone::Plain => (&faces.body, faces.body_size),
-                    Tone::Mono | Tone::MonoWeak => (&faces.mono, faces.mono_size),
-                };
-                width = width.max(text_width(window, &cell.text, face, size));
-            }
-            // A sliver more than measured: a cell exactly as wide as its
-            // text can still fold its last character.
-            (width + px(2.0)).clamp(px(min_col_width), px(MAX_COLUMN_WIDTH))
-        })
-        .collect();
-
+    let widths = column_widths(columns, min_col_width, &rows, window, &Faces::of(cx));
     let pad_x = px(f32::from(CELL_PAD) * 2.0);
     let pad_y = px(f32::from(CELL_PAD));
     let slot = |column: usize| {
@@ -158,27 +132,14 @@ pub(super) fn table(
         }
     };
 
-    // The header's text takes the window's background colour, which is what
-    // "reversed" means here — and it follows the light/dark theme for free.
-    let mut header = div()
-        .flex()
-        .bg(theme.foreground)
-        .text_color(theme.background)
-        .font_weight(FontWeight::BOLD);
+    let mut header = table_header(cx);
     for (column, title) in columns.iter().enumerate() {
         header = header.child(slot(column).children(label_or_nothing(labels, *title)));
     }
 
-    let mut body = div()
-        .flex()
-        .flex_col()
-        .border_1()
-        .border_color(theme.border)
-        .child(header);
+    let mut body = table_frame(header, cx);
     for (index, row) in rows.into_iter().enumerate() {
-        let mut line = div().flex().when(index.is_multiple_of(2), |line| {
-            line.bg(look::table_stripe(theme))
-        });
+        let mut line = table_line(index, cx);
         for (column, cell) in row.into_iter().enumerate() {
             let slot = match cell.tone {
                 Tone::Plain => slot(column),
@@ -195,6 +156,63 @@ pub(super) fn table(
         body = body.child(line);
     }
     body
+}
+
+/// The width of every column but the last: its widest cell, within bounds.
+fn column_widths(
+    columns: &[&str],
+    min_col_width: f32,
+    rows: &[Vec<TableCell>],
+    window: &Window,
+    faces: &Faces,
+) -> Vec<Pixels> {
+    let last = columns.len().saturating_sub(1);
+    let bold = faces.body.clone().bold();
+    (0..last)
+        .map(|column| {
+            let mut width = text_width(window, columns[column], &bold, faces.body_size);
+            for row in rows {
+                let Some(cell) = row.get(column) else {
+                    continue;
+                };
+                let (face, size) = match cell.tone {
+                    Tone::Plain => (&faces.body, faces.body_size),
+                    Tone::Mono | Tone::MonoWeak => (&faces.mono, faces.mono_size),
+                };
+                width = width.max(text_width(window, &cell.text, face, size));
+            }
+            (width + px(theme::COLUMN_SLACK)).clamp(px(min_col_width), px(theme::MAX_COLUMN_WIDTH))
+        })
+        .collect()
+}
+
+/// The reverse-coloured header band of a table, editable or not. Its text
+/// takes the window's background colour, which is what "reversed" means here
+/// — and it follows the light/dark theme for free.
+pub(super) fn table_header(cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .flex()
+        .bg(theme.foreground)
+        .text_color(theme.background)
+        .font_weight(FontWeight::BOLD)
+}
+
+/// The border around a table, with its header in place.
+pub(super) fn table_frame(header: Div, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .border_1()
+        .border_color(cx.theme().border)
+        .child(header)
+}
+
+/// One row of a table, striped by its position.
+pub(super) fn table_line(index: usize, cx: &App) -> Div {
+    div().flex().when(index.is_multiple_of(2), |line| {
+        line.bg(look::table_stripe(cx.theme()))
+    })
 }
 
 /// An empty cell is no label at all, so it is not announced as one.

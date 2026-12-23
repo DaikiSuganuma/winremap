@@ -42,7 +42,7 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .gap(px(f32::from(CELL_PAD) * 2.0))
-            .pt(px(8.0))
+            .pt(px(theme::PANE_TOP_GAP))
             .child(section(
                 labels,
                 Icon::Macro,
@@ -59,29 +59,7 @@ impl SettingsWindow {
                 0,
                 cx,
             ));
-        for (label, key, field, text) in [
-            (
-                texts.config_macro_record_start,
-                "record_start",
-                Field::RecordStart,
-                &draft.macro_record.start,
-            ),
-            (
-                texts.config_macro_record_stop,
-                "record_stop",
-                Field::RecordStop,
-                &draft.macro_record.stop,
-            ),
-            (
-                texts.config_macro_record_play,
-                "record_play",
-                Field::RecordPlay,
-                &draft.macro_record.play,
-            ),
-        ] {
-            let cell = self.notation_cell(labels, field, Notation::Chord, text, 160.0, window, cx);
-            pane = pane.child(setting_row(labels, label, key, cx).child(cell));
-        }
+        pane = pane.children(self.record_rows(labels, draft, window, cx));
         pane = pane.child(div().flex().child(key_names_help("key-names-record")));
 
         // Live runtime state, not a file value — deliberately outside the
@@ -110,58 +88,7 @@ impl SettingsWindow {
             ),
         );
         if enabled {
-            for (label, key, dial, range, fallback) in [
-                (
-                    texts.config_ime_duration,
-                    "duration_ms",
-                    Dial::Duration,
-                    (MIN_INDICATOR_DURATION_MS, MAX_INDICATOR_DURATION_MS),
-                    defaults.duration_ms,
-                ),
-                (
-                    texts.config_ime_size,
-                    "size",
-                    Dial::Size,
-                    (MIN_INDICATOR_SIZE, MAX_INDICATOR_SIZE),
-                    defaults.size,
-                ),
-                (
-                    texts.config_ime_opacity,
-                    "opacity",
-                    Dial::Opacity,
-                    (0, 255),
-                    u32::from(defaults.opacity),
-                ),
-            ] {
-                pane = pane.child(self.slider_row(labels, label, key, dial, range, fallback, cx));
-            }
-            let show_app = draft.ime.show_app_name.unwrap_or(defaults.show_app_name);
-            let triggers = self.notation_cell(
-                labels,
-                Field::Triggers,
-                Notation::ChordList,
-                &draft.ime.trigger_keys,
-                220.0,
-                window,
-                cx,
-            );
-            pane = pane
-                .child(
-                    div().flex().child(
-                        Checkbox::new("ime-show-app")
-                            .label(texts.config_ime_show_app_name)
-                            .checked(show_app)
-                            .on_click(cx.listener(|this, on: &bool, _, cx| {
-                                let on = *on;
-                                this.reshape(cx, |edit, _| edit.draft.ime.show_app_name = Some(on));
-                            })),
-                    ),
-                )
-                .child(
-                    setting_row(labels, texts.config_ime_triggers, "trigger_keys", cx)
-                        .child(triggers)
-                        .child(key_names_help("key-names-triggers")),
-                );
+            pane = self.panel_rows(pane, labels, draft, &defaults, window, cx);
         }
 
         // Outside the `enabled` block on purpose. The tint is independent of
@@ -169,6 +96,131 @@ impl SettingsWindow {
         // acceptance M-6 is the item that checks exactly that. Nesting it
         // would tell the reader the panel has to be switched on first, which
         // is not true.
+        pane = self.tint_rows(pane, labels, draft, &defaults, window, cx);
+        pane.child(div().h(px(theme::SECTION_GAP)))
+    }
+
+    /// The three recording keys, each a box with its reading.
+    fn record_rows(
+        &mut self,
+        labels: &Labels,
+        draft: &ConfigDraft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        let texts = i18n::t();
+        let mut rows = Vec::new();
+        for (label, key, field, text) in [
+            (
+                texts.config_macro_record_start,
+                "record_start",
+                Field::RecordStart,
+                &draft.macro_record.start,
+            ),
+            (
+                texts.config_macro_record_stop,
+                "record_stop",
+                Field::RecordStop,
+                &draft.macro_record.stop,
+            ),
+            (
+                texts.config_macro_record_play,
+                "record_play",
+                Field::RecordPlay,
+                &draft.macro_record.play,
+            ),
+        ] {
+            let cell = self.notation_cell(
+                labels,
+                field,
+                Notation::Chord,
+                text,
+                theme::EDIT_KEY_BOX,
+                window,
+                cx,
+            );
+            rows.push(setting_row(labels, label, key, cx).child(cell));
+        }
+        rows
+    }
+
+    /// The settings that only mean anything while the panel is switched on.
+    fn panel_rows(
+        &mut self,
+        mut pane: Div,
+        labels: &Labels,
+        draft: &ConfigDraft,
+        defaults: &IndicatorSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let texts = i18n::t();
+        for (label, key, dial, range, fallback) in [
+            (
+                texts.config_ime_duration,
+                "duration_ms",
+                Dial::Duration,
+                (MIN_INDICATOR_DURATION_MS, MAX_INDICATOR_DURATION_MS),
+                defaults.duration_ms,
+            ),
+            (
+                texts.config_ime_size,
+                "size",
+                Dial::Size,
+                (MIN_INDICATOR_SIZE, MAX_INDICATOR_SIZE),
+                defaults.size,
+            ),
+            (
+                texts.config_ime_opacity,
+                "opacity",
+                Dial::Opacity,
+                (0, 255),
+                u32::from(defaults.opacity),
+            ),
+        ] {
+            pane = pane.child(self.slider_row(labels, label, key, dial, range, fallback, cx));
+        }
+        let show_app = draft.ime.show_app_name.unwrap_or(defaults.show_app_name);
+        let triggers = self.notation_cell(
+            labels,
+            Field::Triggers,
+            Notation::ChordList,
+            &draft.ime.trigger_keys,
+            theme::EDIT_TRIGGERS_BOX,
+            window,
+            cx,
+        );
+        pane = pane
+            .child(
+                div().flex().child(
+                    Checkbox::new("ime-show-app")
+                        .label(texts.config_ime_show_app_name)
+                        .checked(show_app)
+                        .on_click(cx.listener(|this, on: &bool, _, cx| {
+                            let on = *on;
+                            this.reshape(cx, |edit, _| edit.draft.ime.show_app_name = Some(on));
+                        })),
+                ),
+            )
+            .child(
+                setting_row(labels, texts.config_ime_triggers, "trigger_keys", cx)
+                    .child(triggers)
+                    .child(key_names_help("key-names-triggers")),
+            );
+        pane
+    }
+
+    /// Whether the mouse cursor is tinted, and in what colour.
+    fn tint_rows(
+        &mut self,
+        mut pane: Div,
+        labels: &Labels,
+        draft: &ConfigDraft,
+        defaults: &IndicatorSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let texts = i18n::t();
         let tint = draft
             .ime
             .change_cursor_color
@@ -196,7 +248,7 @@ impl SettingsWindow {
                 setting_row(labels, texts.config_ime_cursor_color, "cursor_color", cx).child(cell),
             );
         }
-        pane.child(div().h(px(theme::SECTION_GAP)))
+        pane
     }
 
     /// "label  key  [slider]  value" for one numeric setting.
@@ -249,18 +301,18 @@ impl SettingsWindow {
         } else {
             parse_hex_color(trimmed)
         };
-        let cell =
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(boxed(&input, 100.0, parsed.is_none(), cx));
+        let cell = div().flex().items_center().gap_2().child(boxed(
+            &input,
+            theme::EDIT_COLOR_BOX,
+            parsed.is_none(),
+            cx,
+        ));
         match parsed {
             Some((r, g, b)) => cell.child(
                 div()
-                    .size(px(18.0))
+                    .size(px(theme::SWATCH_SIZE))
                     .flex_none()
-                    .rounded(px(2.0))
+                    .rounded(px(theme::MARK_ROUNDING))
                     .border_1()
                     .border_color(theme.border)
                     .bg(rgb(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))),

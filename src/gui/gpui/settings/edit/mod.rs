@@ -25,20 +25,18 @@ mod nav;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use gpui::{Context, Div, Entity, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Div, Entity, Subscription, Window, div, prelude::*};
 use gpui_component::{
-    ActiveTheme as _,
     input::{InputEvent, InputState},
-    scroll::ScrollableElement as _,
     slider::{SliderEvent, SliderState},
 };
 
+use super::frame::{Columns, columns};
 use super::parts::Labels;
 use super::{SettingsWindow, panes};
 use crate::gui::config_window::edit_state::EditState;
 use crate::gui::config_window::fields::{Dial, Field, dial_slot, slot};
 use crate::gui::config_window::{PendingAction, Selection};
-use crate::theme;
 use nav::breadcrumb_edit;
 
 /// The boxes and sliders currently on screen, each with the subscription
@@ -190,72 +188,29 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let pad = px(f32::from(theme::PANEL_PAD));
-        let border = cx.theme().border;
         let Some(draft) = self.state.edit.as_ref().map(|edit| edit.draft.clone()) else {
             return div();
         };
-        let selection = self.state.selection;
-        let shown = match selection {
+        let shown = match self.state.selection {
             Selection::Keymap(index) if index < draft.keymaps.len() => Some(index),
             _ => None,
         };
-
-        let tree = div()
-            .w(px(theme::NAV_WIDTH))
-            .flex_none()
-            .h_full()
-            .border_r_1()
-            .border_color(border)
-            .child(
-                div()
-                    .size_full()
-                    .px(pad)
-                    .overflow_y_scrollbar()
-                    .child(self.edit_nav(labels, &draft, shown, cx)),
-            );
-
+        let tree = self.edit_nav(labels, &draft, shown, cx);
         let detail = match shown {
             Some(index) => self.keymap_edit_pane(labels, index, &draft.keymaps[index], window, cx),
             None => self.general_edit_pane(labels, &draft, window, cx),
         };
-        let centre = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .px(pad)
-            .child(breadcrumb_edit(labels, &draft, shown, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(detail)),
-            );
-
-        let legend = shown.map(|_| {
-            div()
-                .w(px(theme::LEGEND_WIDTH))
-                .flex_none()
-                .h_full()
-                .border_l_1()
-                .border_color(border)
-                .child(
-                    div()
-                        .size_full()
-                        .px(pad)
-                        .overflow_y_scrollbar()
-                        .child(panes::notation_help(labels, cx)),
-                )
-        });
-
-        div()
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .child(tree)
-            .child(centre)
-            .children(legend)
+        let breadcrumb = breadcrumb_edit(labels, &draft, shown, cx);
+        let legend = shown.map(|_| panes::notation_help(labels, cx));
+        columns(
+            Columns {
+                editing: true,
+                tree,
+                breadcrumb,
+                detail,
+                legend,
+            },
+            cx,
+        )
     }
 }

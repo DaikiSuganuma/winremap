@@ -16,6 +16,8 @@
 //!   running on a headless CI runner and on no OS at all;
 //! * ADR 0093 — the GUI toolkit is named only under `src/gui/gpui`, so the
 //!   drawing layer stays something that can be replaced as one piece.
+//! * guidelines §12 — the drawing layer spells no size of its own: every
+//!   width, gap and rounding has a name in `src/theme.rs`.
 //!
 //! Comments are stripped before matching, so prose about `unsafe` is not a
 //! violation; a string literal containing `//` loses its tail, which only
@@ -286,6 +288,58 @@ fn the_scan_sees_the_toolkit() {
             .any(|line| names_the_toolkit(code_only(line)).is_some())
     );
     assert!(names_the_toolkit(code_only("// gpui::App in a comment")).is_none());
+}
+
+/// The decimal numbers written out on a line that are a size somebody chose.
+///
+/// `0.0` and `1.0` are nothing and a hairline, not choices, and a factor
+/// (`* 2.0`) scales a size that already has a name.
+fn literal_sizes(code: &str) -> Vec<&str> {
+    let digits =
+        |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(offset) = code[at..].find(|c: char| c.is_ascii_digit()) {
+        let start = at + offset;
+        let whole = start + digits(&code[start..]);
+        at = whole;
+        // Only `digits.digits` is a decimal: `0..n` is a range.
+        let fraction = code[whole..].strip_prefix('.').map_or(0, digits);
+        if fraction == 0 {
+            continue;
+        }
+        at = whole + 1 + fraction;
+        let before = &code[..start];
+        // Part of a name (`x_16`) or a field (`self.0`) rather than a number.
+        let is_name = before.ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+        let number = &code[start..at];
+        if !is_name && !matches!(number, "0.0" | "1.0") && !before.trim_end().ends_with('*') {
+            found.push(number);
+        }
+    }
+    found
+}
+
+/// Guidelines §12: "how wide is the window" and "how strong is the edit
+/// band" are answered in one file. A number in the drawing code is where that
+/// stops being true, one harmless-looking `px(8.0)` at a time.
+#[test]
+fn the_drawing_layer_spells_no_sizes() {
+    let mut problems = Vec::new();
+    for path in rust_files(&root().join(DRAWING_LAYER)) {
+        for (index, line) in read(&path).lines().enumerate() {
+            for size in literal_sizes(code_only(line)) {
+                problems.push(format!(
+                    "{}:{}: `{size}` belongs in src/theme.rs",
+                    relative(&path),
+                    index + 1
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "\n{}\n", problems.join("\n"));
+    assert_eq!(literal_sizes(".pt(px(8.0)).w(px(CELL_PAD * 2.0))"), ["8.0"]);
+    assert!(literal_sizes("for i in 0..n { x_16(self.0.get(), px(0.0)) }").is_empty());
 }
 
 /// The scan itself has to find what it is looking for, or a regression in

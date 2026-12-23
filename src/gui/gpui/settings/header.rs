@@ -39,125 +39,12 @@ pub(super) fn address_bar(
 ) -> Div {
     let texts = i18n::t();
     let editing = this.state.edit.is_some();
-    // Reading order Save, Revert (§2.4), in the spot the edit button has
-    // while viewing, so the hand does not travel.
-    let right: Vec<Button> = if editing {
-        vec![
-            Button::new("config-save")
-                .primary()
-                .icon(icon(Icon::Floppy))
-                .label(texts.config_save)
-                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Save, cx))),
-            Button::new("config-revert")
-                .icon(icon(Icon::Revert))
-                .label(texts.config_revert)
-                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Revert, cx))),
-        ]
-    } else {
-        vec![
-            Button::new("config-edit")
-                .icon(icon(Icon::Pencil))
-                .label(texts.config_edit)
-                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Edit, cx))),
-        ]
-    };
-    let theme = cx.theme();
-    let faces = Faces::of(cx);
+    let right = mode_buttons(editing, cx);
     let active = file_name(path);
-
-    let folder = path
-        .parent()
-        .map(|folder| folder.display().to_string())
-        .unwrap_or_default();
-    let room = f32::from(this.path_width + this.spare_width);
-    let shown = elide_path(&folder, room, |text| {
-        f32::from(text_width(window, text, &faces.mono, faces.mono_size))
-    });
-
-    // How much room the path has is what the row has left over: the width
-    // of the path as drawn plus the empty stretch at the end of the row. The
-    // row is only laid out after this function returns, so the two boxes
-    // report their widths from the layout, and a change draws the row once
-    // more.
+    let path_box = folder_box(this, labels, path, window, cx);
+    let switch = file_switch(this, path, &active, editing);
     let entity = cx.entity().downgrade();
-    let path_box = div()
-        .id("config-folder")
-        .relative()
-        .flex_none()
-        .whitespace_nowrap()
-        .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
-        .text_color(theme.muted_foreground)
-        .child(labels.text(shown.clone()))
-        .child(measure(entity.clone(), |this| &mut this.path_width))
-        // The whole path is a tooltip away when it had to be shortened.
-        .when(shown != folder, |path_box| {
-            let full = folder.clone();
-            path_box.tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(full.clone()).build(window, cx)
-            })
-        });
-
-    // The dropdown: every `*.toml` beside the active file — a check on the
-    // one in use, ● on any that changed on disk — plus the file actions,
-    // which live here rather than as more header icons (owner decision
-    // 2026-07-22).
-    let changed = this.state.files.is_changed(&active);
-    let entries: Vec<(String, bool)> = this
-        .state
-        .files
-        .entries()
-        .iter()
-        .map(|entry| (entry.name.clone(), entry.changed))
-        .collect();
-    let menu_path = path.to_owned();
-    let menu_active = active.clone();
-    let switch = Button::new("config-file")
-        .label(if changed && !editing {
-            format!("{active} ●")
-        } else {
-            active.clone()
-        })
-        .dropdown_caret(true)
-        // Switching files mid-edit would orphan the draft.
-        .disabled(editing)
-        .when(editing, |button| button.tooltip(texts.config_switch_locked))
-        .when(changed && !editing, |button| {
-            button.tooltip(texts.config_file_changed)
-        })
-        .dropdown_menu(move |mut menu, _, _| {
-            let texts = i18n::t();
-            for (name, changed) in &entries {
-                let current = *name == menu_active;
-                let label = if *changed {
-                    format!("{name} ●")
-                } else {
-                    name.clone()
-                };
-                let path = menu_path.clone();
-                let name = name.clone();
-                menu = menu.item(PopupMenuItem::new(label).checked(current).on_click(
-                    move |_, _, _| {
-                        if !current {
-                            switch_file(&path, &name);
-                        }
-                    },
-                ));
-            }
-            let editor_path = menu_path.clone();
-            let folder_path = menu_path.clone();
-            menu.separator()
-                .item(
-                    PopupMenuItem::new(texts.config_window_open_in_editor)
-                        .icon(icon(Icon::External))
-                        .on_click(move |_, _, _| open_in_default_editor(&editor_path)),
-                )
-                .item(
-                    PopupMenuItem::new(texts.config_open_folder)
-                        .icon(icon(Icon::Folder))
-                        .on_click(move |_, _, _| open_config_folder(&folder_path)),
-                )
-        });
+    let theme = cx.theme();
 
     div()
         .flex()
@@ -208,6 +95,148 @@ pub(super) fn address_bar(
                 .child(measure(entity, |this| &mut this.spare_width)),
         )
         .children(right)
+}
+
+/// What the right end of the bar offers: Edit, or Save and Revert.
+fn mode_buttons(editing: bool, cx: &mut Context<SettingsWindow>) -> Vec<Button> {
+    let texts = i18n::t();
+    // Reading order Save, Revert (§2.4), in the spot the edit button has
+    // while viewing, so the hand does not travel.
+    if editing {
+        vec![
+            Button::new("config-save")
+                .primary()
+                .icon(icon(Icon::Floppy))
+                .label(texts.config_save)
+                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Save, cx))),
+            Button::new("config-revert")
+                .icon(icon(Icon::Revert))
+                .label(texts.config_revert)
+                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Revert, cx))),
+        ]
+    } else {
+        vec![
+            Button::new("config-edit")
+                .icon(icon(Icon::Pencil))
+                .label(texts.config_edit)
+                .on_click(cx.listener(|this, _, _, cx| this.act(PendingAction::Edit, cx))),
+        ]
+    }
+}
+
+/// The folder path, shortened to the room the row has.
+fn folder_box(
+    this: &SettingsWindow,
+    labels: &Labels,
+    path: &Path,
+    window: &Window,
+    cx: &mut Context<SettingsWindow>,
+) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    let faces = Faces::of(cx);
+
+    let folder = path
+        .parent()
+        .map(|folder| folder.display().to_string())
+        .unwrap_or_default();
+    let room = f32::from(this.path_width + this.spare_width);
+    let shown = elide_path(&folder, room, |text| {
+        f32::from(text_width(window, text, &faces.mono, faces.mono_size))
+    });
+
+    // How much room the path has is what the row has left over: the width
+    // of the path as drawn plus the empty stretch at the end of the row. The
+    // row is only laid out after this function returns, so the two boxes
+    // report their widths from the layout, and a change draws the row once
+    // more.
+    let entity = cx.entity().downgrade();
+    div()
+        .id("config-folder")
+        .relative()
+        .flex_none()
+        .whitespace_nowrap()
+        .font_family(theme.mono_font_family.clone())
+        .text_size(theme.mono_font_size)
+        .text_color(theme.muted_foreground)
+        .child(labels.text(shown.clone()))
+        .child(measure(entity, |this| &mut this.path_width))
+        // The whole path is a tooltip away when it had to be shortened.
+        .when(shown != folder, |path_box| {
+            let full = folder.clone();
+            path_box.tooltip(move |window, cx| {
+                gpui_component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+            })
+        })
+}
+
+/// The file dropdown, named after the file in use.
+fn file_switch(
+    this: &SettingsWindow,
+    path: &Path,
+    active: &str,
+    editing: bool,
+) -> impl IntoElement + use<> {
+    let texts = i18n::t();
+    // The dropdown: every `*.toml` beside the active file — a check on the
+    // one in use, ● on any that changed on disk — plus the file actions,
+    // which live here rather than as more header icons (owner decision
+    // 2026-07-22).
+    let changed = this.state.files.is_changed(active);
+    let entries: Vec<(String, bool)> = this
+        .state
+        .files
+        .entries()
+        .iter()
+        .map(|entry| (entry.name.clone(), entry.changed))
+        .collect();
+    let menu_path = path.to_owned();
+    let menu_active = active.to_owned();
+    Button::new("config-file")
+        .label(if changed && !editing {
+            format!("{active} ●")
+        } else {
+            active.to_owned()
+        })
+        .dropdown_caret(true)
+        // Switching files mid-edit would orphan the draft.
+        .disabled(editing)
+        .when(editing, |button| button.tooltip(texts.config_switch_locked))
+        .when(changed && !editing, |button| {
+            button.tooltip(texts.config_file_changed)
+        })
+        .dropdown_menu(move |mut menu, _, _| {
+            let texts = i18n::t();
+            for (name, changed) in &entries {
+                let current = *name == menu_active;
+                let label = if *changed {
+                    format!("{name} ●")
+                } else {
+                    name.clone()
+                };
+                let path = menu_path.clone();
+                let name = name.clone();
+                menu = menu.item(PopupMenuItem::new(label).checked(current).on_click(
+                    move |_, _, _| {
+                        if !current {
+                            switch_file(&path, &name);
+                        }
+                    },
+                ));
+            }
+            let editor_path = menu_path.clone();
+            let folder_path = menu_path.clone();
+            menu.separator()
+                .item(
+                    PopupMenuItem::new(texts.config_window_open_in_editor)
+                        .icon(icon(Icon::External))
+                        .on_click(move |_, _, _| open_in_default_editor(&editor_path)),
+                )
+                .item(
+                    PopupMenuItem::new(texts.config_open_folder)
+                        .icon(icon(Icon::Folder))
+                        .on_click(move |_, _, _| open_config_folder(&folder_path)),
+                )
+        })
 }
 
 /// An invisible layer over its parent that records the parent's width in the
