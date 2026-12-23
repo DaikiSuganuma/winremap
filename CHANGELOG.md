@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Capture the foreground app" puts the app on the keymap that asked for
+  it.** Moving or deleting a keymap during the three-second countdown could put
+  the name on another keymap; deleting the one that asked now ends the
+  countdown.
+
 ## [2.0.0] - 2026-12-23
 
 The settings window and the log window are rewritten on a different GUI
