@@ -39,6 +39,16 @@ jobs:
         run: cargo clippy --all-targets --features test-inject -- -D warnings
       - name: Test (test-inject)
         run: cargo test --features test-inject
+      # Comments link to items by path; a rename breaks them silently.
+      - name: Doc links
+        # Twice: the library and the program share a name, and a plain
+        # `cargo doc` silently leaves the program out.
+        run: |
+          cargo doc --no-deps --document-private-items --lib
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo doc --no-deps --document-private-items --bin winremap
+        env:
+          RUSTDOCFLAGS: -D warnings
       # site/ is committed but generated (ADR 0066). Without this, an edit to
       # site-src/ that was never built would ship the old pages, and an edit
       # made directly in site/ would look like it worked until the next build
