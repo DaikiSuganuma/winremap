@@ -102,3 +102,4 @@
 | [0094](v2.0/decisions/0094-remove-egui.md) | egui・eframe のフォーク・フィーチャー `gpui-gui` を外し、gpui の窓を既定にする | v2.0 | 承認 |
 | [0095](v2.0/decisions/0095-headless-while-no-window.md) | 窓が 1 枚も無い間は、gpui を「窓なし」の状態に切り替える | v2.0 | 承認 |
 | [0096](v2.1/decisions/0096-one-load-procedure.md) | 起動と再読み込みは、同じ 1 つの関数で設定を有効にする | v2.1 | 承認 |
+| [0097](v2.1/decisions/0097-overlay-window.md) | オーバーレイの窓の配管を 1 つの型にし、見た目はパネルごとに残す | v2.1 | 承認 |

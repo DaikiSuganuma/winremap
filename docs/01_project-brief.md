@@ -156,10 +156,11 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `notify.rs` | コンソールの接続・切り離し・`--debug` の専用コンソール、通知ダイアログ（ADR 0029・0062・0068） | あり |
 | `thread_msg.rs` | 機能スレッドへのメッセージとタイマー（ADR 0085） | あり |
 | `worker.rs` | 機能スレッドの起動・停止（ADR 0085） | なし |
+| `overlay_window.rs` | インジケーターとバナーの窓（作成・タイマー・描画の配管。[ADR 0097](v2.1/decisions/0097-overlay-window.md)） | あり |
 | `wide.rs` | UTF-16 への変換（§5-7） | なし |
 | `cursor/` | IME 状態によるカーソルの着色と復元（`mod` / `scale` / `tint` / `gdi` / `pixels`。ADR 0067・0073・0076） | `pixels` 以外 |
-| `ime_indicator/` | IME インジケーター（`mod` 司令、`decide` 判断、`detect` 照会、`overlay` 窓） | `detect` / `overlay` |
-| `macro_record/` | マクロ記憶の再生スレッドとバナー（`mod` 司令、`banner` 窓） | `banner` |
+| `ime_indicator/` | IME インジケーター（`mod` 司令、`decide` 判断、`detect` 照会、`overlay` パネル） | `detect` / `overlay` |
+| `macro_record/` | マクロ記憶の再生スレッドとバナー（`mod` 司令、`banner` バナー） | `banner` |
 | `gui/` | 2 層に分かれる（[ADR 0093](v2.0/decisions/0093-gui-drawing-layer.md)）。**知っていること・すること**: どの窓を開くか（`mod`）、設定ウィンドウの状態・下書き・保存の手順（`config_window/`）、ログのバッファ（`log`）、共有状態（`state`）、フォルダ監視（`watch`）、アイコン（`icons`）、Win32（`win32`）。**描くこと**: `gpui/`（ループ `host`、`log_window`、`settings/`、色 `look`）。ツールキットの名前を書いてよいのは `gpui/` の下だけ（`tests/invariants.rs` が検査する） | `win32` |
 | `i18n/` | UI 文言（日本語・英語。読み手ごとのファイル） | なし |
 | `theme.rs` | 色と寸法（guidelines §12） | なし |
