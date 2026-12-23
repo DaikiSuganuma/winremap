@@ -138,6 +138,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `engine/` | フックの判断 — 修飾キーの論理状態、押下中のキー、2 ストローク、メニューガード、記憶キー、注入イベント。固定長・`Copy` の `Decision` を返す（ADR 0086） |
 | `recorder.rs` | マクロ記憶の状態機械（ADR 0043） |
 | `ime_indicator_settings.rs` | `[ime_indicator]` の設定値 |
+| `strokes/` | 送るキーの列の決定（代わりのキー、修飾キーの一時解除と復元、メニューのマスク。[ADR 0098](v2.1/decisions/0098-strokes-in-the-library.md)） |
 
 **バイナリ（Win32 と UI）**
 
@@ -147,7 +148,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `cli.rs` | コマンドライン引数の解析（副作用なし） | なし |
 | `live_config.rs` | 設定ファイルを読んで動作中の表と入れ替える。起動と再読み込みの共通の手順（[ADR 0096](v2.1/decisions/0096-one-load-procedure.md)） | なし |
 | `hook/` | コールバック（`mod`）、デバッグ行のリング（`debug`）、記憶イベントのリング（`record`）、単一インスタンス（`instance`）、メッセージループ（`message_loop`） | `mod` / `instance` / `message_loop` |
-| `sender.rs` | `SendInput` のバッチ送出と注入マーカー（ADR 0006） | あり |
+| `sender.rs` | `strokes` が決めた列を `SendInput` で送る。注入マーカー（ADR 0006）とマクロの間隔 | あり |
 | `window.rs` | 前面ウィンドウの exe 名のキャッシュ（`SetWinEventHook`、ADR 0065） | あり |
 | `layout.rs` | キーボード配列の読み取り（`MapVirtualKeyW` / `VkKeyScanW`、ADR 0063） | あり |
 | `keyname.rs` | ログのキー名（ADR 0058） | あり |
