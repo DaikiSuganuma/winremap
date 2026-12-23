@@ -261,3 +261,31 @@ fn a_file_that_cannot_be_read_is_reported() {
     assert!(!edit.write(&file.0, false, &Layout::empty()));
     assert!(matches!(edit.notice, Some(Notice::SaveFailed(_))));
 }
+
+/// The countdown leaves three seconds in which the list can be rearranged.
+#[test]
+fn a_capture_follows_its_keymap() {
+    let pressed = Instant::now();
+    let later = pressed + Duration::from_secs(4);
+    let mut selection = Selection::Keymap(0);
+    let app = || "notepad.exe".to_owned();
+
+    // Moved itself, moved by a neighbour, and shifted by a deletion above.
+    let mut edit = editing("capture-moves");
+    edit.start_capture(0, AppList::Apps, pressed);
+    edit.move_keymap_down(0, &mut selection); // b a c
+    edit.move_keymap_up(1, &mut selection); // a b c
+    edit.move_keymap_down(0, &mut selection); // b a c
+    edit.remove_keymap(0, &mut selection); // a c
+    edit.finish_capture(later, app);
+    assert_eq!(edit.draft.keymaps[0].application, ["a.exe", "notepad.exe"]);
+    assert_eq!(edit.draft.keymaps[1].application, ["c.exe"]);
+
+    // Deleted: nobody is left to receive the name.
+    let mut edit = editing("capture-deleted");
+    edit.start_capture(1, AppList::Apps, pressed);
+    edit.remove_keymap(1, &mut selection);
+    assert!(edit.capture.is_none());
+    edit.finish_capture(later, app);
+    assert_eq!(edit.draft.keymaps[1].application, ["c.exe"]);
+}

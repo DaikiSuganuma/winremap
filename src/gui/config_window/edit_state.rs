@@ -102,6 +102,15 @@ impl EditState {
             return;
         }
         keymaps.remove(index);
+        // The capture follows the keymap that asked, and ends with it.
+        self.capture = self.capture.take().and_then(|mut capture| {
+            if capture.keymap > index {
+                capture.keymap -= 1;
+            } else if capture.keymap == index {
+                return None;
+            }
+            Some(capture)
+        });
         *selection = match keymaps.len().checked_sub(1) {
             Some(last) => Selection::Keymap(index.min(last)),
             None => Selection::General,
@@ -111,7 +120,7 @@ impl EditState {
     /// Swaps a keymap with the one above it; the selection goes with it.
     pub(in crate::gui) fn move_keymap_up(&mut self, index: usize, selection: &mut Selection) {
         if index > 0 && index < self.draft.keymaps.len() {
-            self.draft.keymaps.swap(index - 1, index);
+            self.swap_keymaps(index - 1, index);
             *selection = Selection::Keymap(index - 1);
         }
     }
@@ -119,8 +128,19 @@ impl EditState {
     /// Swaps a keymap with the one below it; the selection goes with it.
     pub(in crate::gui) fn move_keymap_down(&mut self, index: usize, selection: &mut Selection) {
         if index + 1 < self.draft.keymaps.len() {
-            self.draft.keymaps.swap(index, index + 1);
+            self.swap_keymaps(index, index + 1);
             *selection = Selection::Keymap(index + 1);
+        }
+    }
+
+    fn swap_keymaps(&mut self, a: usize, b: usize) {
+        self.draft.keymaps.swap(a, b);
+        if let Some(capture) = self.capture.as_mut() {
+            if capture.keymap == a {
+                capture.keymap = b;
+            } else if capture.keymap == b {
+                capture.keymap = a;
+            }
         }
     }
 
