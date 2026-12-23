@@ -3,7 +3,7 @@
 //!
 //! Owns everything `unsafe` on that thread (AGENTS.md invariant 3,
 //! ADR 0044). The banner is a layered click-through strip at the bottom of
-//! the primary monitor, shown without ever taking focus or input:
+//! a monitor, shown without ever taking focus or input:
 //! WS_EX_TRANSPARENT (clicks fall through), WS_EX_NOACTIVATE (no focus
 //! steal), WS_EX_TOPMOST, WS_EX_TOOLWINDOW (no taskbar/Alt-Tab entry), and
 //! WS_EX_LAYERED for translucency.
@@ -104,7 +104,7 @@ impl Banner {
         Ok(Self { hwnd })
     }
 
-    /// Shows `text` at the bottom of the primary monitor. `auto_hide_ms`
+    /// Shows `text` at the bottom of the foreground window's monitor. `auto_hide_ms`
     /// hides it again after a delay; `None` leaves it up until told
     /// otherwise, which is what a running recording needs.
     ///
