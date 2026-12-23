@@ -1,50 +1,30 @@
-//! The recording/replay banner window and the Win32 plumbing for the
-//! macro-record thread.
-//!
-//! Owns everything `unsafe` on that thread (AGENTS.md invariant 3,
-//! ADR 0044). The banner is a layered click-through strip at the bottom of
-//! a monitor, shown without ever taking focus or input:
-//! WS_EX_TRANSPARENT (clicks fall through), WS_EX_NOACTIVATE (no focus
-//! steal), WS_EX_TOPMOST, WS_EX_TOOLWINDOW (no taskbar/Alt-Tab entry), and
-//! WS_EX_LAYERED for translucency.
+//! The recording/replay banner: a strip at the bottom of a monitor saying
+//! what the macro recorder is doing (ADR 0044).
 //!
 //! It follows the foreground window's monitor: on a multi-monitor desk a
 //! banner pinned to the primary display is easy to miss, and missing it is
 //! exactly the failure mode the banner exists to prevent (owner decision
 //! 2026-07-21, design doc §6.2).
 //!
-//! Deliberately not the IME indicator's overlay (design doc §6.1): that
-//! panel is built to hold and then fade out, while this one must stay up
-//! for as long as a recording runs (ADR 0043 decision 3). It also carries a
-//! variable-length line rather than a single glyph, so the sizing and
-//! painting differ throughout. Only the visual style is shared.
+//! The window underneath is `overlay_window`'s, shared with the IME
+//! indicator (ADR 0097), but the panel is deliberately its own (design doc
+//! §6.1): that one is built to hold and then fade out, while this one must
+//! stay up for as long as a recording runs (ADR 0043 decision 3). It also
+//! carries a variable-length line rather than a single glyph.
 
 use std::cell::RefCell;
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM};
+use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontIndirectW, CreateRoundRectRgn, CreateSolidBrush, DT_CENTER,
-    DT_END_ELLIPSIS, DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, EndPaint, FillRect, GetDC,
-    GetMonitorInfoW, GetTextExtentPoint32W, HFONT, InvalidateRect, LOGFONTW,
-    MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromWindow, PAINTSTRUCT, ReleaseDC, SelectObject,
-    SetBkMode, SetTextColor, SetWindowRgn, TRANSPARENT, UpdateWindow,
+    GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromWindow,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetForegroundWindow,
-    HWND_TOPMOST, KillTimer, LWA_ALPHA, RegisterClassW, SPI_GETWORKAREA, SW_HIDE, SWP_NOACTIVATE,
-    SWP_SHOWWINDOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetLayeredWindowAttributes, SetTimer,
-    SetWindowPos, ShowWindow, SystemParametersInfoW, WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    GetForegroundWindow, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    SystemParametersInfoW,
 };
 use windows::core::{PCWSTR, w};
 
-const CLASS_NAME: PCWSTR = w!("winremap.macro_record_banner");
-
-/// Hides the banner after a message that is not a state — the limit notice
-/// and the cancellation notice (design doc §6.3).
-const TIMER_HIDE: usize = 1;
-
+use crate::overlay_window::{Canvas, Handle, Line, OverlayWindow, Panel, Placement};
 // Colours and metrics live in `crate::theme`, alongside the rest of the
 // application's, so they can be read and adjusted in one place.
 use crate::theme::{
@@ -54,54 +34,25 @@ use crate::theme::{
     OVERLAY_TEXT as TEXT_COLOR,
 };
 
+/// Hides the banner after a message that is not a state — the limit notice
+/// and the cancellation notice (design doc §6.3).
+const TIMER_HIDE: usize = 1;
+
 thread_local! {
     /// The line being displayed. Thread-local is enough: the window and its
-    /// window procedure live on the macro-record thread only.
+    /// callbacks live on the macro-record thread only.
     static TEXT: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
 }
 
 pub struct Banner {
-    hwnd: HWND,
+    window: OverlayWindow<Strip>,
 }
 
 impl Banner {
     pub fn create() -> windows::core::Result<Self> {
-        // Before the window exists: a window keeps the DPI context of the
-        // thread at the moment it was created.
-        crate::thread_msg::pin_thread_dpi_unaware();
-        // SAFETY: wndproc is a static fn valid for the process lifetime.
-        // RegisterClassW failing because the class already exists (a
-        // restarted macro-record thread) is fine — CreateWindowExW below is
-        // what actually has to succeed.
-        let hwnd = unsafe {
-            let instance = GetModuleHandleW(None)?;
-            let class = WNDCLASSW {
-                lpfnWndProc: Some(wndproc),
-                hInstance: instance.into(),
-                lpszClassName: CLASS_NAME,
-                ..Default::default()
-            };
-            let _ = RegisterClassW(&class);
-            CreateWindowExW(
-                WS_EX_LAYERED
-                    | WS_EX_TRANSPARENT
-                    | WS_EX_NOACTIVATE
-                    | WS_EX_TOPMOST
-                    | WS_EX_TOOLWINDOW,
-                CLASS_NAME,
-                w!("winremap macro recording"),
-                WS_POPUP,
-                0,
-                0,
-                0,
-                0,
-                None,
-                None,
-                Some(instance.into()),
-                None,
-            )?
-        };
-        Ok(Self { hwnd })
+        Ok(Self {
+            window: OverlayWindow::create()?,
+        })
     }
 
     /// Shows `text` at the bottom of the foreground window's monitor. `auto_hide_ms`
@@ -116,69 +67,27 @@ impl Banner {
         let work = work_area();
 
         let max_width = (work.right - work.left) * MAX_WIDTH_PERCENT / 100;
-        let width = (self.measure(&text) + PADDING_X * 2).clamp(0, max_width.max(1));
+        let width =
+            (self.window.measure(&text, FONT_HEIGHT) + PADDING_X * 2).clamp(0, max_width.max(1));
         TEXT.with(|slot| *slot.borrow_mut() = text);
-        let x = (work.left + work.right) / 2 - width / 2;
-        let y = work.bottom - HEIGHT - MARGIN_BOTTOM;
-        // SAFETY: self.hwnd is our live window. The region handle created
-        // here is owned by the system after SetWindowRgn.
-        unsafe {
-            let _ = KillTimer(Some(self.hwnd), TIMER_HIDE);
-            let radius = HEIGHT / 2;
-            let region = CreateRoundRectRgn(0, 0, width + 1, HEIGHT + 1, radius, radius);
-            let _ = SetWindowRgn(self.hwnd, Some(region), false);
-            let _ = SetLayeredWindowAttributes(self.hwnd, COLORREF(0), OPACITY, LWA_ALPHA);
-            let _ = SetWindowPos(
-                self.hwnd,
-                Some(HWND_TOPMOST),
-                x,
-                y,
-                width,
-                HEIGHT,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
-            );
-            let _ = InvalidateRect(Some(self.hwnd), None, true);
-            let _ = UpdateWindow(self.hwnd);
-            if let Some(delay) = auto_hide_ms {
-                SetTimer(Some(self.hwnd), TIMER_HIDE, delay, None);
-            }
+        self.window.stop_timer(TIMER_HIDE);
+        self.window.show(&Placement {
+            x: (work.left + work.right) / 2 - width / 2,
+            y: work.bottom - HEIGHT - MARGIN_BOTTOM,
+            width,
+            height: HEIGHT,
+            corner: HEIGHT / 2,
+            opacity: OPACITY,
+        });
+        self.window.paint_now();
+        if let Some(delay) = auto_hide_ms {
+            self.window.start_timer(TIMER_HIDE, delay);
         }
     }
 
     pub fn hide(&self) {
-        // SAFETY: self.hwnd is our live window; hiding twice is harmless.
-        unsafe {
-            let _ = KillTimer(Some(self.hwnd), TIMER_HIDE);
-            let _ = ShowWindow(self.hwnd, SW_HIDE);
-        }
-    }
-
-    /// Pixel width of `text` at the banner font size.
-    fn measure(&self, text: &[u16]) -> i32 {
-        // SAFETY: the DC is acquired/released in pairs and the font is
-        // deselected and deleted before returning; extent is a live local.
-        unsafe {
-            let hdc = GetDC(Some(self.hwnd));
-            if hdc.is_invalid() {
-                return 0;
-            }
-            let font = create_banner_font();
-            let previous = SelectObject(hdc, font.into());
-            let mut extent = SIZE::default();
-            let _ = GetTextExtentPoint32W(hdc, text, &mut extent);
-            SelectObject(hdc, previous);
-            let _ = DeleteObject(font.into());
-            ReleaseDC(Some(self.hwnd), hdc);
-            extent.cx
-        }
-    }
-}
-
-impl Drop for Banner {
-    fn drop(&mut self) {
-        // SAFETY: created on this thread (DestroyWindow requirement) and
-        // destroyed exactly once here.
-        let _ = unsafe { DestroyWindow(self.hwnd) };
+        self.window.stop_timer(TIMER_HIDE);
+        self.window.hide();
     }
 }
 
@@ -235,82 +144,35 @@ pub fn foreground_window() -> isize {
     unsafe { GetForegroundWindow() }.0 as isize
 }
 
-/// Yu Gothic UI at the banner size; falls back via GDI font substitution if
-/// the face is missing.
-///
-/// SAFETY contract: caller deletes the returned font handle.
-unsafe fn create_banner_font() -> HFONT {
-    let mut font_spec = LOGFONTW {
-        lfHeight: FONT_HEIGHT,
-        lfWeight: crate::theme::OVERLAY_FONT_WEIGHT,
-        ..Default::default()
-    };
-    crate::wide::copy_face_name(&mut font_spec.lfFaceName, crate::theme::OVERLAY_FONT_FACE);
-    // SAFETY: font_spec is a live, fully initialized local.
-    unsafe { CreateFontIndirectW(&font_spec) }
-}
+/// What `overlay_window` calls back for this panel.
+struct Strip;
 
-unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    match msg {
-        WM_PAINT => {
-            paint(hwnd);
-            LRESULT(0)
-        }
-        WM_TIMER if wparam.0 == TIMER_HIDE => {
-            // SAFETY: hwnd is our live window.
-            unsafe {
-                let _ = KillTimer(Some(hwnd), TIMER_HIDE);
-                let _ = ShowWindow(hwnd, SW_HIDE);
-            }
-            LRESULT(0)
-        }
-        // SAFETY: forwarding unchanged arguments as the contract requires.
-        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+impl Panel for Strip {
+    const CLASS_NAME: PCWSTR = w!("winremap.macro_record_banner");
+    const TITLE: PCWSTR = w!("winremap macro recording");
+
+    fn paint(canvas: &Canvas) {
+        canvas.fill(BG_COLOR);
+        TEXT.with(|text| {
+            canvas.draw(Line {
+                text: &text.borrow(),
+                rect: RECT {
+                    left: PADDING_X,
+                    top: 0,
+                    right: canvas.area.right - PADDING_X,
+                    bottom: canvas.area.bottom,
+                },
+                font_height: FONT_HEIGHT,
+                color: TEXT_COLOR,
+                ellipsis: true,
+            });
+        });
     }
-}
 
-fn paint(hwnd: HWND) {
-    TEXT.with(|text| {
-        let text = text.borrow();
-        let mut ps = PAINTSTRUCT::default();
-        // SAFETY: hwnd is our live window; every GDI object created here is
-        // deselected/deleted before EndPaint closes the paint session.
-        unsafe {
-            let hdc = BeginPaint(hwnd, &mut ps);
-            if hdc.is_invalid() {
-                return;
-            }
-            // The client rect, not ps.rcPaint: an uncovered window repaints
-            // only the invalid part, and sizing the text to that would
-            // shift the line every time something passed over the banner.
-            let mut full = RECT::default();
-            let _ = GetClientRect(hwnd, &mut full);
-            let brush = CreateSolidBrush(BG_COLOR);
-            let _ = FillRect(hdc, &full, brush);
-            let _ = DeleteObject(brush.into());
-            let _ = SetBkMode(hdc, TRANSPARENT);
-
-            let font = create_banner_font();
-            let previous = SelectObject(hdc, font.into());
-            let _ = SetTextColor(hdc, TEXT_COLOR);
-            // DrawTextW may modify the buffer for the ellipsis case, so draw
-            // from a scratch copy.
-            let mut line = text.clone();
-            let mut rect = RECT {
-                left: PADDING_X,
-                top: 0,
-                right: full.right - PADDING_X,
-                bottom: full.bottom,
-            };
-            let _ = DrawTextW(
-                hdc,
-                &mut line,
-                &mut rect,
-                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
-            );
-            let _ = SelectObject(hdc, previous);
-            let _ = DeleteObject(font.into());
-            let _ = EndPaint(hwnd, &ps);
+    fn on_timer(window: Handle, id: usize) {
+        if id == TIMER_HIDE {
+            window.stop_timer(TIMER_HIDE);
+            window.hide();
         }
-    });
+    }
 }

@@ -29,6 +29,7 @@ mod layout;
 mod live_config;
 mod macro_record;
 mod notify;
+mod overlay_window;
 mod package;
 mod sender;
 mod theme;
