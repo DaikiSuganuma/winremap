@@ -6,7 +6,6 @@
 //! extra thread or locking is involved.
 
 use std::cell::Cell;
-use std::sync::Arc;
 
 use anyhow::Context;
 use tray_icon::menu::{CheckMenuItem, IconMenuItem, Menu, MenuEvent, PredefinedMenuItem};
@@ -14,7 +13,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 use crate::hook;
 use crate::i18n;
-use winremap::config;
+use crate::live_config;
 
 pub struct Tray {
     icon: TrayIcon,
@@ -193,20 +192,8 @@ impl Tray {
         // switch the active file, and a copy here would keep reloading the
         // old one (ADR 0050).
         let config_path = crate::gui::active_config_path();
-        // Re-read the keyboard, not just the file: a reload is also how a
-        // user who swapped keyboards gets `;` pointing at the right key
-        // again, without restarting (ADR 0063). This runs on the message
-        // loop's thread, the same one that read it at startup.
-        let keyboard = crate::layout::refresh();
-        match config::load(&config_path, &keyboard) {
-            Ok(table) => {
-                let count = table.keymaps.len();
-                crate::sender::set_macro_delay(
-                    self.macro_delay_override.unwrap_or(table.macro_delay_ms),
-                );
-                // Atomic swap: in-flight key events keep the old table, the
-                // next event sees the new one — no gap (ADR 0003).
-                hook::REMAP_TABLE.store(Some(Arc::new(table)));
+        match live_config::load(&config_path, self.macro_delay_override) {
+            Ok(count) => {
                 // IME indicator touch point: pick up the reloaded
                 // [ime_indicator] section (ADR 0020).
                 crate::ime_indicator::sync_with_config();
@@ -223,7 +210,6 @@ impl Tray {
                 // that did not load would be the one reading of "currently
                 // loaded" that is untrue.
                 self.items.config.set_text(config_file_name(&config_path));
-                crate::gui::mark_config_loaded();
                 let _ = self.icon.set_tooltip(Some(i18n::tooltip_status(count)));
                 crate::gui::log::action(&i18n::reload_ok(count));
                 if hook::debug_enabled() {

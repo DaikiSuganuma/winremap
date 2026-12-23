@@ -26,6 +26,7 @@ mod i18n;
 mod ime_indicator;
 mod keyname;
 mod layout;
+mod live_config;
 mod macro_record;
 mod notify;
 mod package;
@@ -38,7 +39,6 @@ mod window;
 mod worker;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use anyhow::{Context, bail};
 use cli::CliArgs;
@@ -222,21 +222,11 @@ fn open_session(chosen: &ChosenConfig) {
 /// Stage 3: compile the config and hand it to the hook. Returns how many
 /// keymaps it holds, which the tray's tooltip reports.
 fn load_config(config_path: &Path, cli: &CliArgs) -> anyhow::Result<usize> {
-    // Which key `;` is depends on the keyboard, so the config cannot be
-    // compiled until Windows has been asked (ADR 0063). On the main thread on
-    // purpose: the answer is per-thread.
-    let keyboard = layout::refresh();
-
     // A startup config error aborts: better to not run at all than to sit in
     // the tray silently doing nothing the user asked for (config-spec §4).
-    let table = config::load(config_path, &keyboard)
+    let keymap_count = live_config::load(config_path, cli.macro_delay_ms)
         .with_context(|| format!("failed to load {}", config_path.display()))?;
-    let keymap_count = table.keymaps.len();
     gui::log::emit(&i18n::startup_loaded(keymap_count, config_path));
-    // Precedence: --macro-delay > config's macro_delay_ms > 0 (ADR 0019).
-    sender::set_macro_delay(cli.macro_delay_ms.unwrap_or(table.macro_delay_ms));
-    hook::REMAP_TABLE.store(Some(Arc::new(table)));
-    gui::mark_config_loaded();
     Ok(keymap_count)
 }
 
