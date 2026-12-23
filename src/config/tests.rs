@@ -379,6 +379,12 @@ fn rejects_record_keys_configured_by_halves() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("must both be set"));
 
+    // Said together with a mistake elsewhere in the section, not only once
+    // that one is out of the way.
+    let found = issues("[macro]\ndelay_ms = 99\nrecord_start = \"S-F10\"\n");
+    assert_eq!(found.len(), 2);
+    assert!(found[1].message.contains("must both be set"));
+
     let found = issues("[macro]\nrecord_play = \"F10\"\n");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].message.contains("must both be set"));
