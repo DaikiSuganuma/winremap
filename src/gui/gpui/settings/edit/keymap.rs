@@ -37,7 +37,7 @@ impl SettingsWindow {
         let mut pane = div()
             .flex()
             .flex_col()
-            .pt(px(8.0))
+            .pt(px(theme::PANE_TOP_GAP))
             .child(
                 div()
                     .flex()
@@ -46,7 +46,7 @@ impl SettingsWindow {
                     .flex_wrap()
                     .child(labels.text(texts.config_field_name))
                     .child(key_label(labels, "name", cx))
-                    .child(mono_box(&name, 240.0, cx)),
+                    .child(mono_box(&name, theme::EDIT_NAME_BOX, cx)),
             )
             .child(section(
                 labels,
@@ -68,72 +68,13 @@ impl SettingsWindow {
         // buttons go rather than sit there inert (owner decision 2026-07-26).
         // Removing the "*" row brings them back.
         if !all_apps {
-            pane = pane.child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .flex_wrap()
-                    .mt(px(f32::from(CELL_PAD)))
-                    .child(
-                        Button::new("app-add")
-                            .icon(icon(Icon::Plus))
-                            .label(texts.config_add_app)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.reshape(cx, |edit, _| edit.add_app(index, AppList::Apps));
-                            })),
-                    )
-                    .child(self.capture_button("app-capture", index, AppList::Apps, cx))
-                    .child(
-                        Button::new("app-all")
-                            .icon(icon(Icon::Apps))
-                            .label(texts.config_target_all_apps)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.reshape(cx, |edit, _| edit.target_all_apps(index));
-                            })),
-                    ),
-            );
+            pane = pane.child(self.app_buttons(index, cx));
         }
         pane = pane.child(own_note(labels, texts.config_apps_case_note));
 
         // Exclusions only mean anything against "*".
         if all_apps {
-            pane = pane
-                .child(section(
-                    labels,
-                    Icon::Exclude,
-                    texts.config_field_exclude,
-                    "exclude",
-                    cx,
-                ))
-                .child(self.string_table(
-                    labels,
-                    keymap.exclude.len(),
-                    move |i| Field::Exclude(index, i),
-                    move |edit, i| edit.remove_app(index, AppList::Exclude, i),
-                    window,
-                    cx,
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .flex_wrap()
-                        .mt(px(f32::from(CELL_PAD)))
-                        .child(
-                            Button::new("exclude-add")
-                                .icon(icon(Icon::Plus))
-                                .label(texts.config_add_app)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.reshape(cx, |edit, _| {
-                                        edit.add_app(index, AppList::Exclude)
-                                    });
-                                })),
-                        )
-                        // Same capture, other list: naming the app in front
-                        // is how a keymap learns an exe name, whichever list
-                        // it is going on (owner decision 2026-07-26).
-                        .child(self.capture_button("exclude-capture", index, AppList::Exclude, cx)),
-                );
+            pane = self.exclude_rows(pane, labels, index, keymap, window, cx);
         }
 
         pane.child(section(
@@ -164,6 +105,80 @@ impl SettingsWindow {
         .child(div().h(px(theme::SECTION_GAP)))
     }
 
+    /// The ways to add to the keymap's applications.
+    fn app_buttons(&mut self, index: usize, cx: &mut Context<Self>) -> Div {
+        let texts = i18n::t();
+        div()
+            .flex()
+            .gap_2()
+            .flex_wrap()
+            .mt(px(f32::from(CELL_PAD)))
+            .child(
+                Button::new("app-add")
+                    .icon(icon(Icon::Plus))
+                    .label(texts.config_add_app)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.reshape(cx, |edit, _| edit.add_app(index, AppList::Apps));
+                    })),
+            )
+            .child(self.capture_button("app-capture", index, AppList::Apps, cx))
+            .child(
+                Button::new("app-all")
+                    .icon(icon(Icon::Apps))
+                    .label(texts.config_target_all_apps)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.reshape(cx, |edit, _| edit.target_all_apps(index));
+                    })),
+            )
+    }
+
+    /// The applications a keymap for everything leaves out.
+    fn exclude_rows(
+        &mut self,
+        pane: Div,
+        labels: &Labels,
+        index: usize,
+        keymap: &KeymapDraft,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let texts = i18n::t();
+        pane.child(section(
+            labels,
+            Icon::Exclude,
+            texts.config_field_exclude,
+            "exclude",
+            cx,
+        ))
+        .child(self.string_table(
+            labels,
+            keymap.exclude.len(),
+            move |i| Field::Exclude(index, i),
+            move |edit, i| edit.remove_app(index, AppList::Exclude, i),
+            window,
+            cx,
+        ))
+        .child(
+            div()
+                .flex()
+                .gap_2()
+                .flex_wrap()
+                .mt(px(f32::from(CELL_PAD)))
+                .child(
+                    Button::new("exclude-add")
+                        .icon(icon(Icon::Plus))
+                        .label(texts.config_add_app)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.reshape(cx, |edit, _| edit.add_app(index, AppList::Exclude));
+                        })),
+                )
+                // Same capture, other list: naming the app in front
+                // is how a keymap learns an exe name, whichever list
+                // it is going on (owner decision 2026-07-26).
+                .child(self.capture_button("exclude-capture", index, AppList::Exclude, cx)),
+        )
+    }
+
     /// One editable exe name per row with a per-row delete, in the table's
     /// shape so view and edit read alike.
     pub(super) fn string_table(
@@ -176,12 +191,20 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> Div {
         let texts = i18n::t();
-        let mut table = edit_table(&[(texts.config_column_app, Some(280.0))], labels, cx);
+        let mut table = edit_table(
+            &[(texts.config_column_app, Some(theme::EDIT_APP_COLUMN))],
+            labels,
+            cx,
+        );
         for i in 0..count {
             let input = self.text_input(field(i), window, cx);
             table = table.child(
                 edit_row(i, cx)
-                    .child(edit_slot(Some(280.0)).child(mono_box(&input, 260.0, cx)))
+                    .child(edit_slot(Some(theme::EDIT_APP_COLUMN)).child(mono_box(
+                        &input,
+                        theme::EDIT_APP_BOX,
+                        cx,
+                    )))
                     .child(row_delete(("row-delete", i)).on_click(cx.listener(
                         move |this, _, _, cx| {
                             this.reshape(cx, |edit, _| remove(edit, i));
@@ -207,7 +230,7 @@ impl SettingsWindow {
         let texts = i18n::t();
         let mut table = edit_table(
             &[
-                (texts.config_rule_input, Some(180.0)),
+                (texts.config_rule_input, Some(theme::EDIT_RULE_COLUMN)),
                 (texts.config_rule_output, None),
                 (texts.config_rule_comment, Some(theme::EDIT_COMMENT_WIDTH)),
             ],
@@ -220,7 +243,7 @@ impl SettingsWindow {
                 Field::RuleInput(index, i),
                 Notation::Input,
                 &rule.input,
-                160.0,
+                theme::EDIT_KEY_BOX,
                 window,
                 cx,
             );
@@ -249,7 +272,7 @@ impl SettingsWindow {
                     .unwrap_or_default();
             table = table.child(
                 edit_row(i, cx)
-                    .child(edit_slot(Some(180.0)).child(input))
+                    .child(edit_slot(Some(theme::EDIT_RULE_COLUMN)).child(input))
                     .child(edit_slot(None).child(output))
                     .child(
                         edit_slot(Some(theme::EDIT_COMMENT_WIDTH))

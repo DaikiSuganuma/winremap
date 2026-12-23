@@ -6,11 +6,13 @@
 //! toolkit (ADR 0093).
 //!
 //! * `header` — the address bar, with the edit / save / revert buttons
-//! * `panes` — the tree, the breadcrumb, the read-only panes, the legend
-//! * `edit` — edit mode: the draft's boxes, sliders and footer band
+//! * `frame` — the tree, the breadcrumb, and the columns around the pane
+//! * `panes` — the read-only panes and the legend
+//! * `edit` — edit mode: the draft's boxes, sliders and footer band, a file per part
 //! * `parts` — the table and the other primitives
 
 mod edit;
+mod frame;
 mod header;
 mod panes;
 mod parts;
@@ -20,9 +22,10 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use gpui::{Context, Div, Pixels, Render, Task, Window, div, prelude::*, px};
-use gpui_component::{ActiveTheme as _, scroll::ScrollableElement as _};
+use gpui_component::ActiveTheme as _;
 
 use super::look;
+use crate::gui::config_window::labels::keymap_label;
 use crate::gui::config_window::{ConfigWindow, Selection, rows};
 use crate::i18n;
 use crate::theme;
@@ -183,8 +186,7 @@ impl Render for SettingsWindow {
 }
 
 impl SettingsWindow {
-    /// The three columns under the address bar: the tree, the detail pane,
-    /// and — beside a rule list only — the notation legend.
+    /// The columns while viewing: the live table, whatever the draft was.
     fn body(
         &mut self,
         labels: &Labels,
@@ -192,81 +194,38 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let pad = px(f32::from(theme::PANEL_PAD));
-        let selection = self.state.selection;
-        let border = cx.theme().border;
-
-        let tree = div()
-            .w(px(theme::NAV_WIDTH))
-            .flex_none()
-            .h_full()
-            .border_r_1()
-            .border_color(border)
-            .child(
-                div()
-                    .size_full()
-                    .px(pad)
-                    .overflow_y_scrollbar()
-                    .child(panes::nav_list(selection, labels, table, cx)),
-            );
-
-        let detail = match selection {
-            // The table can shrink under us on a reload; fall back to the
-            // general page rather than panicking on the index.
-            Selection::Keymap(index) if table.keymaps.get(index).is_some() => panes::keymap_pane(
+        // The table can shrink under us on a reload; fall back to the
+        // general page rather than panicking on the index.
+        let shown = match self.state.selection {
+            Selection::Keymap(index) => table.keymaps.get(index).map(|keymap| (index, keymap)),
+            Selection::General => None,
+        };
+        let tree = frame::nav_list(self.state.selection, labels, table, cx);
+        let detail = match shown {
+            Some((index, keymap)) => panes::keymap_pane(
                 labels,
                 table,
                 index,
-                &table.keymaps[index],
+                keymap,
                 self.state.comments.keymap(index),
                 window,
                 cx,
             ),
-            _ => panes::general_pane(labels, table, &self.state.comments, window, cx),
+            None => panes::general_pane(labels, table, &self.state.comments, window, cx),
         };
-        let centre = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .px(pad)
-            .child(panes::breadcrumb(labels, table, selection, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(detail)),
-            );
-
-        // Only alongside a rule list, the one thing it explains — on the
-        // general page it would be a legend for nothing. Explorer's details
-        // pane behaves the same way.
-        let legend = self.state.shows_rules(table).then(|| {
-            div()
-                .w(px(theme::LEGEND_WIDTH))
-                .flex_none()
-                .h_full()
-                .border_l_1()
-                .border_color(border)
-                .child(
-                    div()
-                        .size_full()
-                        .px(pad)
-                        .overflow_y_scrollbar()
-                        .child(panes::notation_help(labels, cx)),
-                )
-        });
-
-        div()
-            .flex()
-            .flex_1()
-            // Without this a flex child refuses to be shorter than its
-            // content, and the panes would never need to scroll.
-            .min_h_0()
-            .child(tree)
-            .child(centre)
-            .children(legend)
+        let name = shown.map(|(_, keymap)| keymap_label(keymap));
+        let breadcrumb = frame::crumbs(labels, name, cx);
+        let legend = shown.map(|_| panes::notation_help(labels, cx));
+        frame::columns(
+            frame::Columns {
+                editing: false,
+                tree,
+                breadcrumb,
+                detail,
+                legend,
+            },
+            cx,
+        )
     }
 }
 
@@ -276,7 +235,12 @@ impl SettingsWindow {
 fn status_bar(labels: &Labels, cx: &gpui::App) -> Div {
     let texts = i18n::t();
     let theme = cx.theme();
-    let rule = || div().w(px(1.0)).h(px(14.0)).bg(theme.border);
+    let rule = || {
+        div()
+            .w(px(1.0))
+            .h(px(theme::STATUS_RULE_HEIGHT))
+            .bg(theme.border)
+    };
     div()
         .flex()
         .flex_none()

@@ -1,17 +1,17 @@
 //! The navigation tree and the breadcrumb of edit mode: the viewer's rows over
 //! the draft, plus the controls that add, delete and reorder keymaps.
 
-use gpui::{App, Context, Div, FontWeight, div, prelude::*, px};
+use gpui::{App, Context, Div, div, prelude::*, px};
 use gpui_component::{ActiveTheme as _, Disableable as _};
 
 use super::cells::tool_button;
-use crate::gui::config_window::Selection;
 use crate::gui::config_window::labels::keymap_draft_label;
-use crate::gui::gpui::settings::parts::{Labels, icon, weak};
-use crate::gui::gpui::settings::{SettingsWindow, panes};
+use crate::gui::gpui::settings::SettingsWindow;
+use crate::gui::gpui::settings::frame::{crumbs, nav_tree};
+use crate::gui::gpui::settings::parts::Labels;
 use crate::gui::icons::Icon;
 use crate::i18n;
-use crate::theme::{self, CELL_PAD, NOTE_GAP};
+use crate::theme::NOTE_GAP;
 use winremap::config::draft::ConfigDraft;
 
 impl SettingsWindow {
@@ -25,45 +25,12 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> Div {
         let texts = i18n::t();
-        let mut list = div()
-            .flex()
-            .flex_col()
-            .pt(px(4.0))
-            .child(panes::nav_row(
-                "nav-general",
-                selected.is_none(),
-                false,
-                Icon::Gear,
-                texts.config_general.into(),
-                Selection::General,
-                cx,
-            ))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .mt(px(8.0))
-                    .pl(px(6.0))
-                    .h(px(theme::NAV_ROW_HEIGHT))
-                    .font_weight(FontWeight::BOLD)
-                    .child(icon(Icon::Keyboard))
-                    .child(labels.text(texts.config_keymaps)),
-            );
-        if draft.keymaps.is_empty() {
-            list = list.child(weak(labels, texts.config_no_keymaps, cx));
-        }
-        for (index, keymap) in draft.keymaps.iter().enumerate() {
-            list = list.child(panes::nav_row(
-                ("nav-keymap", index),
-                selected == Some(index),
-                true,
-                Icon::Apps,
-                keymap_draft_label(keymap).into(),
-                Selection::Keymap(index),
-                cx,
-            ));
-        }
+        let names = draft
+            .keymaps
+            .iter()
+            .map(|keymap| keymap_draft_label(keymap).into())
+            .collect();
+        let list = nav_tree(selected, names, labels, cx);
         let count = draft.keymaps.len();
         // Only a selected keymap can be deleted or moved; General and the
         // heading are not list entries.
@@ -122,25 +89,10 @@ pub(super) fn breadcrumb_edit(
     shown: Option<usize>,
     cx: &App,
 ) -> Div {
-    let texts = i18n::t();
-    let crumbs = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap_2()
-        .pt(px(f32::from(CELL_PAD)))
-        .child(weak(labels, texts.config_breadcrumb_root, cx))
-        .child(weak(labels, ">", cx));
-    let crumbs = match shown {
-        Some(index) => crumbs
-            .child(weak(labels, texts.config_keymaps, cx))
-            .child(weak(labels, ">", cx))
-            .child(labels.text(keymap_draft_label(&draft.keymaps[index]))),
-        None => crumbs.child(labels.text(texts.config_general)),
-    };
+    let name = shown.map(|index| keymap_draft_label(&draft.keymaps[index]));
     // The banner gives way first: in a narrow window it is cut short rather
     // than laid over the legend beside the pane.
-    crumbs
+    crumbs(labels, name, cx)
         .w_full()
         .overflow_hidden()
         .child(div().flex_1())
@@ -149,6 +101,6 @@ pub(super) fn breadcrumb_edit(
                 .min_w_0()
                 .truncate()
                 .text_color(cx.theme().warning)
-                .child(labels.text(texts.config_edit_notice)),
+                .child(labels.text(i18n::t().config_edit_notice)),
         )
 }

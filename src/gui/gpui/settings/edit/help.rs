@@ -70,7 +70,12 @@ pub(super) fn key_names_help(id: &'static str) -> impl IntoElement {
                     div()
                         .flex()
                         .gap_3()
-                        .child(div().w(px(96.0)).flex_none().child(labels.text(what)))
+                        .child(
+                            div()
+                                .w(px(theme::KEY_HELP_LABEL_WIDTH))
+                                .flex_none()
+                                .child(labels.text(what)),
+                        )
                         .child(
                             div()
                                 .flex_1()
