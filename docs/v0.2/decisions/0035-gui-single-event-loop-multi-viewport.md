@@ -1,6 +1,6 @@
 # ADR 0035: 設定 GUI とログウィンドウを 1 つの eframe アプリの複数ビューポートで動かす
 
-- ステータス: accepted
+- ステータス: superseded by [0089](../../v2.0/decisions/0089-gui-framework-gpui.md)（gpui は 1 つのループで複数の窓を持てるので、ビューポートに分ける構成は無くなった。2026-12-24 に整理）。元のステータス: accepted
 - 日付: 2026-07-21
 - 作成: Claude Code（AI モデル: claude-opus-4-8）／レビュー・承認: オーナー（2026-07-21）
 

@@ -2,7 +2,7 @@
 
 - 作成日: 2026-08-09
 - 作成: Claude Code（AI モデル: claude-opus-5[1m]）／レビュー・承認: オーナー
-- ステータス: **承認（2026-08-09）**。[v0.9 開発計画 §3](../01_development-plan.md) Phase B の方式
+- ステータス: superseded by [0094](../../v2.0/decisions/0094-remove-egui.md)（egui とフォークを外した。2026-12-24 に整理）。元のステータス: **承認（2026-08-09）**。[v0.9 開発計画 §3](../01_development-plan.md) Phase B の方式
 - 関連: [ADR 0055](../../v0.5/decisions/0055-accesskit-for-child-viewports.md)（**本 ADR はその続きである**。子ビューポートに AccessKit を付ける方式、`[patch.crates-io]` の暫定運用と外す条件）、[ADR 0037](../../v0.2/decisions/0037-gui-invisible-host-viewport.md)（不可視ホスト＋子ビューポート）、[ADR 0035](../../v0.2/decisions/0035-gui-single-event-loop-multi-viewport.md)（単一 `EventLoop`）、[05_ui-test-automation.md](../../05_ui-test-automation.md)
 - 公式: [egui のリリース](https://github.com/emilk/egui/releases)（0.36.0 = 2026-08-05、0.36.1 = 2026-08-07）／[`eframe 0.36.1` の `glow_integration.rs`](https://github.com/emilk/egui/blob/0.36.1/crates/eframe/src/native/glow_integration.rs)
 
