@@ -7,20 +7,23 @@
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, MAP_VIRTUAL_KEY_TYPE, MapVirtualKeyW, SendInput, VIRTUAL_KEY,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAP_VIRTUAL_KEY_TYPE, MapVirtualKeyW, SendInput,
+    VIRTUAL_KEY,
 };
 
 // The modifier arithmetic lives in the library (v1.1 plan B4); the names the
 // hook and the macro recorder used to take from here are re-exported so they
 // keep reading as the sender's vocabulary.
-use winremap::keymap::sides::is_extended;
 pub use winremap::keymap::sides::{ModAdjustment, SideMods};
+use winremap::keymap::sides::{SIDE_VKS, is_extended};
 use winremap::keymap::{KeyCombo, MAX_MACRO_LEN};
 use winremap::recorder::MAX_RECORDED_LEN;
-use winremap::strokes::{self, MACRO_STROKES, Mark, RECORDED_STROKES, Stroke, Strokes};
+use winremap::strokes::replay::Keyboard;
+use winremap::strokes::{self, MACRO_STROKES, Mark, Stroke, Strokes};
 
 /// `dwExtraInfo` marker on events we inject as remap output (the substitute
 /// key, or a modifier acting as one). The hook feeds these back into its
@@ -155,39 +158,75 @@ pub fn send_key_only(target_vk: u16, up: bool) {
 /// from misreading the chord. Runs entirely within one hook callback, so
 /// `held` cannot change midway.
 pub fn send_sequence(sequence: &[KeyCombo], held: SideMods) {
-    let len = sequence.len().min(MAX_MACRO_LEN);
-    send_chords::<MACRO_STROKES>(&sequence[..len], held);
-}
-
-/// Replay of a recorded macro (ADR 0043). Identical to [`send_sequence`]
-/// except for the batch size, so a replay and a config macro produce exactly
-/// the same event stream for the same chords.
-///
-/// Only ever called from the macro-record thread: at the maximum pacing a
-/// full recording takes 300 ms, which inside the hook callback would reach
-/// `LowLevelHooksTimeout` and get the hook dropped by Windows (ADR 0044).
-pub fn send_recorded(sequence: &[KeyCombo], held: SideMods) {
-    let len = sequence.len().min(MAX_RECORDED_LEN);
-    send_chords::<RECORDED_STROKES>(&sequence[..len], held);
-}
-
-fn send_chords<const N: usize>(sequence: &[KeyCombo], held: SideMods) {
-    let delay_ms = MACRO_DELAY_MS.load(Ordering::Relaxed);
-    let mut strokes = Strokes::<N>::default();
+    let mut strokes = Strokes::<MACRO_STROKES>::default();
     let mut current = held;
-    for combo in sequence {
+    for combo in sequence.iter().take(MAX_MACRO_LEN) {
         current = strokes::push_tap(&mut strokes, current, *combo);
         // Paced mode flushes per stroke and waits, giving slow apps time to
         // process each chord (ADR 0018). Physical input cannot overtake the
         // macro: it stays blocked while this callback runs.
-        if delay_ms > 0 {
+        if macro_delay().is_some() {
             send(&strokes);
             strokes.clear();
-            std::thread::sleep(std::time::Duration::from_millis(u64::from(delay_ms)));
+            pause();
         }
     }
     strokes::push_restore(&mut strokes, current, held);
     send(&strokes);
+}
+
+/// Replay of a recorded macro (ADR 0043). Without pacing it produces the same
+/// event stream as [`send_sequence`]; with it, real keys arrive between the
+/// commands, which [`strokes::replay`] allows for (ADR 0099).
+///
+/// Only ever called from the macro-record thread: at the maximum pacing a
+/// full recording takes 300 ms, which inside the hook callback would reach
+/// `LowLevelHooksTimeout` and get the hook dropped by Windows (ADR 0044).
+pub fn send_recorded(commands: &[KeyCombo]) {
+    let len = commands.len().min(MAX_RECORDED_LEN);
+    strokes::replay::replay(&commands[..len], macro_delay().is_some(), &mut Desktop);
+}
+
+/// The pause between macro strokes, or `None` when they go out together.
+fn macro_delay() -> Option<Duration> {
+    let delay_ms = MACRO_DELAY_MS.load(Ordering::Relaxed);
+    (delay_ms > 0).then(|| Duration::from_millis(u64::from(delay_ms)))
+}
+
+fn pause() {
+    if let Some(delay) = macro_delay() {
+        std::thread::sleep(delay);
+    }
+}
+
+/// The real keyboard, as a replay sees it.
+struct Desktop;
+
+impl Keyboard for Desktop {
+    fn visible(&self) -> SideMods {
+        let mut down = 0;
+        for (i, &vk) in SIDE_VKS.iter().enumerate() {
+            // SAFETY: no pointers involved; any virtual-key code is valid.
+            let state = unsafe { GetAsyncKeyState(i32::from(vk)) };
+            // The sign bit is "down now"; the lowest one is history.
+            if state < 0 {
+                down |= 1 << i;
+            }
+        }
+        down
+    }
+
+    fn held(&self) -> SideMods {
+        crate::hook::held_sides()
+    }
+
+    fn send<const N: usize>(&mut self, strokes: &Strokes<N>) {
+        send(strokes);
+    }
+
+    fn pause(&mut self) {
+        pause();
+    }
 }
 
 #[cfg(test)]

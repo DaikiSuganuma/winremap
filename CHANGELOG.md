@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pressing Ctrl, Alt, Shift or Win while a recorded macro replays no longer
+  changes what it types** (ADR 0099). With `[macro] delay_ms` set, the commands
+  still to come used to combine with the key you pressed, so a recorded letter
+  could arrive as a shortcut such as Select All. Letting go of a modifier
+  during a replay could also leave it stuck down afterwards.
 - **"Capture the foreground app" puts the app on the keymap that asked for
   it.** Moving or deleting a keymap during the three-second countdown could put
   the name on another keymap; deleting the one that asked now ends the

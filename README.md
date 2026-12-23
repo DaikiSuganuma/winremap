@@ -233,10 +233,6 @@ What is worth knowing before relying on it:
   you disable WinRemap or reload the config — the keys that would end it
   come from that file.
 - `delay_ms` paces a replay just as it paces a config macro.
-- **Known issue:** with `delay_ms` set, do not press Ctrl, Alt, Shift or Win
-  until a replay has finished (at most 0.3 seconds). The commands still to
-  come reach the application combined with the key you are holding, so a
-  recorded letter can arrive as a shortcut such as Select All.
 
 ### IME status indicator (optional)
 

@@ -10,6 +10,7 @@
 //! Runs inside the keyboard hook callback, so everything is a fixed-size
 //! array on the stack — no allocation, no locking (AGENTS.md invariant 2).
 
+pub mod replay;
 #[cfg(test)]
 mod tests;
 

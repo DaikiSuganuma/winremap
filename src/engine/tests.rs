@@ -469,7 +469,7 @@ fn recording_keys_take_precedence_and_record_the_output() {
     assert!(play.suppress);
     assert_eq!(
         play.record_notes().copied().collect::<Vec<_>>(),
-        [RecordNote::Play { held: 0 }]
+        [RecordNote::Play]
     );
 }
 
