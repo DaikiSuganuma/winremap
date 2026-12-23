@@ -28,7 +28,7 @@ pub use message_loop::{post_quit, run_message_loop, wake_message_loop};
 pub use record::{abort_recording, drain_record_events};
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use arc_swap::ArcSwapOption;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -49,6 +49,15 @@ use winremap::recorder::RecordEvent;
 /// from the hook (ADR 0003). `None` (before startup finishes) passes all
 /// events through.
 pub static REMAP_TABLE: ArcSwapOption<RemapTable> = ArcSwapOption::const_empty();
+
+/// The modifiers the user is holding, as the engine tracks them, for the
+/// replay thread: it restores to what is held when it ends, not to what was
+/// held when it was asked for (ADR 0099).
+static HELD_SIDES: AtomicU8 = AtomicU8::new(0);
+
+pub fn held_sides() -> sender::SideMods {
+    HELD_SIDES.load(Ordering::Relaxed)
+}
 
 /// Tray toggle. Only gates *new* remaps: keys already remapped and held keep
 /// their translation until release so no target key gets stuck down.
@@ -169,9 +178,10 @@ fn handle_event(message: u32, event: &KBDLLHOOKSTRUCT) -> bool {
     let table = REMAP_TABLE.load();
     let decision = crate::window::with_foreground_exe(|exe| {
         ENGINE.with(|engine| {
-            engine
-                .borrow_mut()
-                .on_event(key_event, table.as_deref(), exe, options)
+            let mut engine = engine.borrow_mut();
+            let decision = engine.on_event(key_event, table.as_deref(), exe, options);
+            HELD_SIDES.store(engine.sides(), Ordering::Relaxed);
+            decision
         })
     });
 
@@ -191,8 +201,8 @@ fn handle_event(message: u32, event: &KBDLLHOOKSTRUCT) -> bool {
             // press is exactly what a recording feature must not produce.
             // Refused either because nothing is recorded yet or because a
             // replay is still running; the two need different next steps.
-            RecordNote::Play { held } => {
-                if crate::macro_record::request_replay(held) {
+            RecordNote::Play => {
+                if crate::macro_record::request_replay() {
                     Queued::Event(RecordEvent::Play)
                 } else if crate::macro_record::has_recording() {
                     Queued::Event(RecordEvent::Ignored)

@@ -104,3 +104,4 @@
 | [0096](v2.1/decisions/0096-one-load-procedure.md) | 起動と再読み込みは、同じ 1 つの関数で設定を有効にする | v2.1 | 承認 |
 | [0097](v2.1/decisions/0097-overlay-window.md) | オーバーレイの窓の配管を 1 つの型にし、見た目はパネルごとに残す | v2.1 | 承認 |
 | [0098](v2.1/decisions/0098-strokes-in-the-library.md) | 送るキーの列はライブラリの純粋関数で決め、`sender.rs` は送るだけにする | v2.1 | 承認 |
+| [0099](v2.1/decisions/0099-replay-asks-the-keyboard.md) | 記憶したマクロの再生は、1 打ごとに今の修飾キーを確かめる | v2.1 | 承認 |
