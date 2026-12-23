@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  # `develop` gets the formatting, lint and test steps only: they are what the
+  # invariant tests need to be worth anything between releases. The release
+  # build and the help-site check run on the way into `main` (v2.1 plan, G11).
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -27,6 +30,7 @@ jobs:
       # SDK's fxc.exe, and a release build is the one that cannot do without
       # it (v2.0 plan section 10.3).
       - name: Build (release)
+        if: github.ref != 'refs/heads/develop'
         run: cargo build --release
       # The UI-test build is off by default and never shipped (ADR 0053), so
       # nothing else would catch it rotting. Release artifacts stay
@@ -40,9 +44,11 @@ jobs:
       # made directly in site/ would look like it worked until the next build
       # silently reverted it.
       - name: Install Zola
+        if: github.ref != 'refs/heads/develop'
         run: |
           Invoke-WebRequest -Uri https://github.com/getzola/zola/releases/download/v0.22.1/zola-v0.22.1-x86_64-pc-windows-msvc.zip -OutFile zola.zip
           Expand-Archive zola.zip -DestinationPath $env:RUNNER_TEMP\zola
           Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\zola"
       - name: Help site is up to date
+        if: github.ref != 'refs/heads/develop'
         run: .\site-src\build.ps1 -Check
