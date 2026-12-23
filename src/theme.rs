@@ -1,25 +1,24 @@
-//! One place for every size, spacing and colour the application draws with.
+//! One place for every size and spacing the application draws with, and for
+//! the relationships between its colours.
 //!
 //! Not a user-facing setting — this is a developer file (owner decision
 //! 2026-07-21). The point is that "how big does the settings window open"
-//! and "what colour is a table header" are answerable, and changeable, by
-//! reading one file instead of hunting through the widget code.
+//! and "how far does the edit-mode header lean toward the warning colour" are
+//! answerable, and changeable, by reading one file instead of hunting through
+//! the widget code.
 //!
-//! It covers both rendering stacks WinRemap uses: the egui windows
-//! (settings, log) and the GDI overlay panels (the macro-recording banner,
-//! the IME indicator). They cannot share types — egui has `Color32`, Win32
-//! has `COLORREF` — but they can share a file, which is what makes "what
-//! colour is that panel" a question with one place to look.
+//! It covers both rendering stacks WinRemap uses: the windows (settings, log)
+//! and the GDI overlay panels (the macro-recording banner, the IME
+//! indicator).
 //!
-//! **egui sizes are constants; egui colours are functions.** Every colour here is
-//! derived from egui's current `Visuals` rather than written as an RGB
-//! value, because both windows follow the system light/dark theme. A
-//! hardcoded colour would look right in one theme and wrong in the other.
-//! What this module fixes is the *relationship* — the header band takes the
-//! text colour and the header text takes the background, and that is what
-//! "reversed" means here.
+//! **No GUI toolkit is named here** (ADR 0093). The windows follow the system
+//! light/dark theme, so their colours are not RGB values but *relationships*
+//! — "the header band is the text colour at this strength over the window
+//! background" — and the strength is the number kept here. The drawing layer
+//! (`gui/gpui/look.rs`) turns it into the toolkit's colour type. The overlay
+//! panels float over other applications and follow no theme, so theirs are
+//! fixed values.
 
-use eframe::egui;
 use windows::Win32::Foundation::COLORREF;
 
 // ---- Window sizes --------------------------------------------------------
@@ -36,11 +35,9 @@ pub const CONFIG_WINDOW: [f32; 2] = [1120.0, 860.0];
 /// every one the simple view shows (owner request 2026-07-28).
 pub const LOG_WINDOW: [f32; 2] = [900.0, 720.0];
 
-/// The invisible host viewport that owns the event loop (ADR 0037). One
-/// pixel, parked off-screen: eframe shows its root window after the first
-/// frame no matter what, so it is built to be harmless when shown.
-pub const HOST_WINDOW: [f32; 2] = [1.0, 1.0];
-pub const HOST_POSITION: [f32; 2] = [-32000.0, -32000.0];
+/// What a window leaves free of the screen when the screen is too small
+/// for its usual size: room for its own title bar and for the taskbar.
+pub const SCREEN_MARGIN: f32 = 96.0;
 
 // ---- Type scale ----------------------------------------------------------
 
@@ -51,22 +48,14 @@ pub const SECTION_TEXT: f32 = 17.0;
 /// changes while you watch it.
 pub const HIGHLIGHT_TEXT: f32 = 16.0;
 
+/// The line under a key-notation box — its reading, or what is wrong
+/// with it — and the small print of the key-name reference.
+pub const FEEDBACK_TEXT: f32 = 12.0;
+
 // ---- Spacing -------------------------------------------------------------
 
-/// Room around the text inside every button and checkbox (owner decision
-/// 2026-07-21). Buttons are wider than they are tall: a label reads as
-/// cramped long before it looks short.
-pub const BUTTON_PADDING: f32 = 8.0;
-pub const BUTTON_SIDE_PADDING: f32 = 8.0;
-
-/// Room around cell text. Applied as grid spacing, so half of it lands on
-/// each side of the gap between two cells.
+/// Room around cell text.
 pub const CELL_PAD: i8 = 4;
-
-/// Room between a table's own border and the cells at its edges. Wider than
-/// the gap between cells, because text touching a rule is hard to read; kept
-/// equal on both sides so the header band stays centred in the frame.
-pub const EDGE_PAD: i8 = 8;
 
 /// A note reads as belonging to the table it sits under only if there is a
 /// clear break between them.
@@ -100,7 +89,30 @@ pub const HIGHLIGHT_PAD: i8 = 10;
 /// Corner rounding for highlighted boxes.
 pub const HIGHLIGHT_ROUNDING: u8 = 6;
 
+// ---- The settings window's columns ------------------------------------
+
+/// Width of the settings window's navigation tree, and of the notation
+/// legend on the other side of the detail pane.
+pub const NAV_WIDTH: f32 = 220.0;
+pub const LEGEND_WIDTH: f32 = 240.0;
+
+/// Width of the comment column in an editable rule table. Fixed, so the
+/// output box beside it takes what a wide window has to spare and the
+/// comment still has room to be read in a narrow one.
+pub const EDIT_COMMENT_WIDTH: f32 = 150.0;
+
+/// Width of a numeric setting's slider.
+pub const SLIDER_WIDTH: f32 = 220.0;
+
+/// Width of the key-name reference behind the `?` buttons.
+pub const KEY_HELP_WIDTH: f32 = 360.0;
+
 // ---- The log window's rows ----------------------------------------------
+
+/// Height of one line of the log. Fixed, because the list lays every row
+/// out from the measurement of one: a row that came out taller would push
+/// everything below it out of place.
+pub const LOG_ROW_HEIGHT: f32 = 20.0;
 
 /// Width of the log's time column. Wide enough for `HH:MM:SS.mmm` in the
 /// monospace face; the stamp is what tells a reader that two lines came from
@@ -126,161 +138,45 @@ pub const LOG_CONTROL_GAP: f32 = 12.0;
 /// Small on purpose — it groups without turning the log into a tree.
 pub const LOG_DETAIL_INDENT: f32 = 14.0;
 
-// ---- Icons ---------------------------------------------------------------
+// ---- Colours: how far one tone leans toward another ---------------------
+//
+// Each is the strength of the second colour over the first, 0 to 1.
 
-/// Icons are sized to the text they sit beside rather than to a constant, so
-/// they match at any font scale (owner decision 2026-07-21: they were
-/// drawing at their source resolution and towering over the labels).
-pub fn icon_size(ui: &egui::Ui, style: &egui::TextStyle) -> f32 {
-    ui.text_style_height(style)
-}
-
-/// An icon on a button matches the button label's height.
-pub fn button_icon_size(ui: &egui::Ui) -> f32 {
-    icon_size(ui, &egui::TextStyle::Button)
-}
-
-/// An icon beside body text — a link, a section heading — matches that text.
-pub fn body_icon_size(ui: &egui::Ui) -> f32 {
-    icon_size(ui, &egui::TextStyle::Body)
-}
-
-// ---- Colours -------------------------------------------------------------
-
-/// How far a window's chrome is pushed from the panel background toward the
-/// text colour. Just enough to read as a band rather than as part of the
+/// How far a window's chrome — a header or footer band — is pushed from the
+/// window background toward the text colour. Just enough to read as a band rather than as part of the
 /// content — the windows had too many hairlines already, so the separation
 /// is carried by tone instead of by a rule.
-const CHROME_FILL_LERP: f32 = 0.05;
+pub const CHROME_FILL_LERP: f32 = 0.05;
 
 /// How far a highlighted box's fill is pushed from the panel background
 /// toward the text colour. Enough to read as a distinct surface, not so far
 /// that it competes with the tables around it.
-const HIGHLIGHT_FILL_LERP: f32 = 0.10;
+pub const HIGHLIGHT_FILL_LERP: f32 = 0.10;
 
 /// How far the edit-mode header leans toward the warning colour: enough to
 /// say "this is not the ordinary window", not enough to shout (v0.4 screen
 /// design §2.4).
-const EDIT_MODE_LERP: f32 = 0.12;
+pub const EDIT_MODE_LERP: f32 = 0.12;
 
 /// The footer's confirmation/validation bands lean further — they are asking
 /// for a decision.
-const WARN_BAND_LERP: f32 = 0.18;
-
-/// Fill for a header or footer band.
-pub fn chrome_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals
-        .panel_fill
-        .lerp_to_gamma(visuals.text_color(), CHROME_FILL_LERP)
-}
-
-/// The header band while editing (v0.4 screen design §2.4).
-pub fn edit_mode_frame(visuals: &egui::Visuals) -> egui::Frame {
-    egui::Frame::new()
-        .fill(
-            visuals
-                .panel_fill
-                .lerp_to_gamma(visuals.warn_fg_color, EDIT_MODE_LERP),
-        )
-        .inner_margin(egui::Margin::same(PANEL_PAD))
-}
-
-/// The footer band for validation errors and confirmations (screen design
-/// §6.4/§7).
-pub fn warn_band_frame(visuals: &egui::Visuals) -> egui::Frame {
-    egui::Frame::new()
-        .fill(
-            visuals
-                .panel_fill
-                .lerp_to_gamma(visuals.warn_fg_color, WARN_BAND_LERP),
-        )
-        .inner_margin(egui::Margin::same(PANEL_PAD))
-}
-
-/// The frame a header or footer panel draws itself with: the band's fill
-/// plus the margin its controls sit in.
-pub fn chrome_frame(visuals: &egui::Visuals) -> egui::Frame {
-    egui::Frame::new()
-        .fill(chrome_fill(visuals))
-        .inner_margin(egui::Margin::same(PANEL_PAD))
-}
-
-/// The stroke enclosing a table.
-pub fn table_border(visuals: &egui::Visuals) -> egui::Stroke {
-    visuals.widgets.noninteractive.bg_stroke
-}
-
-/// The header band's fill: the text colour, so the row reads as reversed.
-pub fn table_header_bg(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.text_color()
-}
-
-/// The header band's text: the window background, the other half of the
-/// reversal. Following the theme rather than being fixed is what keeps it
-/// readable in both light and dark.
-pub fn table_header_text(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.extreme_bg_color
-}
-
-/// Zebra striping for odd body rows.
-pub fn table_stripe(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.faint_bg_color
-}
+pub const WARN_BAND_LERP: f32 = 0.18;
 
 /// How far the navigation tree's selected row is pushed toward the text
-/// colour: a quiet grey, like Explorer's selection, not egui's accent blue
+/// colour: a quiet grey, like Explorer's selection, not an accent colour
 /// (owner decision 2026-07-22).
-const NAV_SELECTION_LERP: f32 = 0.14;
-const NAV_HOVER_LERP: f32 = 0.07;
+pub const NAV_SELECTION_LERP: f32 = 0.14;
+/// The row under the pointer, one step quieter than the selection.
+pub const NAV_HOVER_LERP: f32 = 0.07;
 
-/// Full-row fill behind the selected navigation entry.
-pub fn sidebar_selection_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals
-        .panel_fill
-        .lerp_to_gamma(visuals.text_color(), NAV_SELECTION_LERP)
-}
-
-/// Full-row fill under the pointer, one step quieter than the selection.
-pub fn sidebar_hover_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals
-        .panel_fill
-        .lerp_to_gamma(visuals.text_color(), NAV_HOVER_LERP)
-}
-
-/// The log's time column, and the mechanics under a decision: on the page
-/// but not what the eye lands on first. What makes the detailed view
-/// readable is that the decisions stay legible through it.
-pub fn log_weak_text(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.weak_text_color()
-}
-
-/// A decision line — the answer to "what did WinRemap do with that key".
-pub fn log_decision_text(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.text_color()
-}
-
-/// A line the user caused, and the session banner. The loudest tone in the
-/// window, because these are the landmarks people scroll to.
-pub fn log_action_text(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals.strong_text_color()
-}
-
-/// Fill for a box that has to stand out from the tables around it.
-pub fn highlight_fill(visuals: &egui::Visuals) -> egui::Color32 {
-    visuals
-        .panel_fill
-        .lerp_to_gamma(visuals.text_color(), HIGHLIGHT_FILL_LERP)
-}
-
-/// The stroke around a highlighted box.
-pub fn highlight_stroke(visuals: &egui::Visuals) -> egui::Stroke {
-    visuals.widgets.noninteractive.bg_stroke
-}
+/// Zebra striping for a table's body rows: barely there, enough for the eye
+/// to stay on a row across a wide table.
+pub const TABLE_STRIPE_LERP: f32 = 0.03;
 
 // ---- Overlay panels (Win32/GDI) -----------------------------------------
 
 // The macro-recording banner (`macro_record/banner.rs`) and the IME
-// indicator (`ime_indicator/overlay.rs`) are layered GDI windows, not egui.
+// indicator (`ime_indicator/overlay.rs`) are layered GDI windows.
 // They do not follow the system light/dark theme — a translucent panel
 // floating over someone else's window has no background to match — so unlike
 // the values above these are fixed.

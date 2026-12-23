@@ -18,3 +18,10 @@ site/** linguist-generated=true
 # Registry export files are CRLF by convention (what regedit writes), and
 # ASCII-only so the encoding never matters to regedit.
 *.reg text eol=crlf
+
+# Rust sources are LF. Without a rule they followed whichever editor last
+# saved them, and the tree ended up mixed: a search-and-replace that matched
+# in one file missed in the next, and a touched file showed every line as
+# changed (owner decision 2026-12-23). Markdown and PowerShell are still
+# mixed and deliberately left alone here.
+*.rs text eol=lf

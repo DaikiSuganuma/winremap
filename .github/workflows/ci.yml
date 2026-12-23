@@ -23,6 +23,9 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
+      # Not only a smoke test: gpui compiles its shaders with the Windows
+      # SDK's fxc.exe, and a release build is the one that cannot do without
+      # it (v2.0 plan section 10.3).
       - name: Build (release)
         run: cargo build --release
       # The UI-test build is off by default and never shipped (ADR 0053), so

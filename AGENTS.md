@@ -1,7 +1,7 @@
 # AGENTS.md — AI エージェント向け開発規約
 
 WinRemap の開発作業（実装・レビュー・ドキュメント作成）を行う AI エージェントは、本ファイルに必ず従うこと。
-本ファイルは [docs/01_project-brief.md](docs/01_project-brief.md) §5・§8 を反映した自己完結版である。矛盾がある場合はブリーフが正。
+本ファイルが**技術的不変条件と開発規約の正本**である（オーナー決定 2026-10-29、v1.1 開発計画 H3）。[docs/01_project-brief.md](docs/01_project-brief.md) §5・§8 はその要約で、矛盾がある場合は本ファイルが正。経緯・要件・アーキテクチャはブリーフが正。
 
 - 作成日: 2026-07-18
 - 作成: Claude Code（AI モデル: claude-fable-5）／レビュー・承認: オーナー
@@ -30,7 +30,7 @@ WinRemap の開発作業（実装・レビュー・ドキュメント作成）�
 
 1. **自己送出ループの防止**: フックコールバックで `KBDLLHOOKSTRUCT.flags` の `LLKHF_INJECTED` を必ず確認し、`SendInput` で注入されたイベント（自分・他ソフトとも）は変換せず素通しする。例外は 1 つのみ: UI テスト自動化用のビルド（既定 OFF の Cargo feature `test-inject` ＋ `--accept-injected`、ADR 0053）では**他ソフトの注入だけ**を変換する。自分の注入（`sender.rs` のマーカー付き）はこのモードでも無条件で素通しすること — ここを緩めるとループが閉じない
 2. **フックコールバック内の処理制限**: コールバック内でのヒープ確保、ロック待ち、ファイル I/O、ログ出力、重い Win32 API 呼び出しを禁止。設定は事前構築の読み取り専用構造を参照するのみとし、リロードは atomic swap（`arc-swap` 等）で行う。明示的な例外は 4 つのみ: `--debug` 時の自スレッドへの `PostThreadMessageW`（ADR 0016）、利用者が `--macro-delay` を指定した場合の有界な sleep（上限 15ms × 8、ADR 0018）、IME インジケーター有効時のトグル候補キー検知での indicator スレッドへの `PostThreadMessageW`（ADR 0020）、マクロ記憶機能有効時の、記憶キー検知に伴う macro-record スレッドおよび自スレッドへの `PostThreadMessageW`（ADR 0044。**マクロの再生自体をコールバック内で行ってはならない** — 20 コマンド × 15ms は `LowLevelHooksTimeout` の既定 300ms に達する）
-3. **unsafe の隔離**: `unsafe` は `hook.rs` / `sender.rs` / `window.rs`、IME インジケーター関連の `src/ime_indicator/`（detect.rs / overlay.rs）と検証用 `examples/ime_probe.rs`（ADR 0020）、コンソール接続・通知ダイアログの `notify.rs`（ADR 0031）、IME 状態を示すマウスカーソルの色替えの `src/cursor.rs`（ADR 0067。`SetSystemCursor` はセッション全体の状態を変えるため、復元経路もこのファイルに閉じる）、GUI のウィンドウアイコン・関連付け起動、およびトレイアイコンを実 DPI のサイズ指定で読む `src/gui/win32.rs`（ADR 0038、ADR 0080、ADR 0081。トレイは GUI ではないが、必要なのは同じ「このサイズで描かれる面を読む」呼び出しなので、専用モジュールを新設せずここに置き `gui/mod.rs` から再エクスポートしている）、ログのセッション境界用ローカル時刻の `src/clock.rs`（ADR 0041）、ログのキー名解決の `src/keyname.rs`（ADR 0058。キーボード配列に依存する文字を `MapVirtualKeyW` に問い合わせる 1 か所のみ）、キーボード配列の読み取りの `src/layout.rs`（ADR 0063。`MapVirtualKeyW` と `VkKeyScanW` の 2 呼び出しのみ。`keymap` はスナップショットを値で受け取り純粋関数のまま）、MSIX パッケージ判定の `src/package.rs`（ADR 0061。パッケージファミリー名を `GetCurrentPackageFamilyName` に問い合わせる 1 か所のみ）、およびマクロ記憶中・再生中バナーの `src/macro_record/banner.rs`（ADR 0044。同ディレクトリの `mod.rs` / `recorder.rs` は unsafe を含まない）のみ。各 unsafe に `// SAFETY:` コメント必須
+3. **unsafe の隔離**: `unsafe` を書いてよいファイルは **[`tests/unsafe-allowlist.txt`](tests/unsafe-allowlist.txt) に列挙したもののみ**（各行に、そのファイルを許可した ADR を併記。ファイルを足す・外すときは ADR を書き、同じコミットでこの一覧を直す）。各 `unsafe` ブロックの直前に `// SAFETY:` コメント必須。**どちらも `tests/invariants.rs` が `cargo test` で検査する**（ADR 0083）。unsafe な API は安全な Rust 型で包んでモジュール外には安全なインターフェースだけを公開し、一覧に無いモジュールは Win32 を直接呼ばない（`docs/02_rust-guidelines.md` §3）
 4. **抑止と送出の順序**: 置換時は元イベントを抑止（コールバックが非 0 を返す）してから置換キーを送出。キーリピートと keydown/keyup の対応を正しく扱い、modifier の押下状態を壊さない
 5. **既知の制限の明文化**: 管理者権限ウィンドウにフックが効かない件（UIPI）は回避ハックを実装せず、README の Limitations に記載する
 6. **セキュリティ**: キー入力内容のログ保存機能を実装しない（キーロガー化の禁止）。デバッグログはキー名レベルまで、既定 OFF
@@ -41,7 +41,7 @@ WinRemap の開発作業（実装・レビュー・ドキュメント作成）�
 1. 実装前に必読ドキュメント（上記 5 点）を読む
 2. 設計判断（クレート追加、仕様変更、アルゴリズム選択）を行ったら開発中バージョンの `docs/<version>/decisions/` に ADR を 1 件追加する。「なぜそうしたか」「却下した代替案」を必ず書く
 3. コミットは Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:` / `ci:`）。1 コミット 1 関心事
-4. ブランチは `develop` から切り、`feature/*` / `fix/*` / `docs/*` / `chore/*` と命名する。**マージは必ず `--no-ff`**（fast-forward するとトピックブランチが存在した情報が履歴から消える）。マージコミットのメッセージにはそのブランチが何をしたのかを書く。マージ済みブランチはローカル・リモートとも削除する。`main` へ入れてよいのは `release/*` と `hotfix/*`、およびリリースの合間のドキュメント・サイト修正を運ぶ `develop`（`src/` と `Cargo.toml` を含めない。`docs/04_git-branching.md` §2.5.1）。詳細は `docs/04_git-branching.md`
+4. ブランチは `develop` から切り、`feature/*` / `fix/*` / `refactor/*`（振る舞いを変えない整理） / `docs/*` / `chore/*` と命名する。**マージは必ず `--no-ff`**（fast-forward するとトピックブランチが存在した情報が履歴から消える）。マージコミットのメッセージにはそのブランチが何をしたのかを書く。マージ済みブランチはローカル・リモートとも削除する。`main` へ入れてよいのは `release/*` と `hotfix/*`、およびリリースの合間のドキュメント・サイト修正を運ぶ `develop`（`src/` と `Cargo.toml` を含めない。`docs/04_git-branching.md` §2.5.1）。詳細は `docs/04_git-branching.md`
 5. `cargo fmt` と `cargo clippy -- -D warnings` を通らないコードをコミットしない
 6. `keymap.rs` / `config.rs` の変更にはテストを伴わせる（フック層はテスト免除）
 7. 公開ドキュメント（README 等）は英語が正、`README.ja.md` を追随させる。コード内コメントは英語で、「何を」ではなく「なぜ」を書く。非自明な分岐・フォールバック・回避策には意図を一言添え、TODO/FIXME には理由を添える（詳細は `docs/02_rust-guidelines.md` §6）
@@ -55,7 +55,7 @@ WinRemap の開発作業（実装・レビュー・ドキュメント作成）�
 - kanata（LGPL-3.0）のコードの移植・参照コピー（設計アイデアの参考のみ可）
 - MIT プロジェクト（Keyhac / fakeymacs / xremap / kmonad）からロジックを移植する場合は `THIRD-PARTY-NOTICES.md` に著作権表示とライセンス文を記載する
 - キー入力のログ保存機能の追加
-- ネットワーク通信を行うコードの追加（テレメトリ・自動アップデート含む）
+- ネットワーク通信を行うコードの追加（テレメトリ・自動アップデート含む）。これは WinRemap 自身のコードの規則である。依存クレートがネットワークを扱えるコードを含むこと（gpui の `gpui_http_client` など）は妨げないが、WinRemap のコードからそれを呼ばない（オーナー決定 2026-12-22、ADR 0089）
 - ブリーフに無い大機能の先行実装（Non-goals は提案のみ可、実装は不可。IME 状態の**表示**のみ ADR 0020 で例外採用済み — IME の制御・切り替えは引き続き不可）
 
 ## 迷ったときの優先順位

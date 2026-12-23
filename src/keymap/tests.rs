@@ -1,3 +1,6 @@
+mod control;
+mod sides;
+
 use std::collections::HashMap;
 
 use super::*;

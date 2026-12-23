@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.0.0] - 2026-12-23
+
+The settings window and the log window are rewritten on a different GUI
+toolkit. Remapping, the config file format and the command line are unchanged.
+
+1.1 was never released: it reorganized the code behind the same behaviour
+(`docs/v1.1/01_development-plan.md`), and that work ships as part of 2.0
+(`docs/v2.0/01_development-plan.md`).
+
+### Changed
+
+- **The settings window and the log window are drawn by a different GUI
+  toolkit** — gpui instead of egui (ADR 0089, ADR 0094). They show the same
+  things and do the same things; what differs is how they look, which now
+  follows the toolkit's own light and dark themes, and how the text boxes
+  behave, which are the toolkit's. The reason is maintenance, not appearance:
+  the egui build depended on a patched copy of egui that had to be re-applied
+  by hand for every egui release.
+- **`winremap.exe` is larger**: about 26 MB, up from about 10 MB. gpui brings a
+  GPU renderer and its own text stack.
+- **Ticking "Follow newest" in the log window jumps to the newest line at once.** It
+  used to wait until you had scrolled to the bottom yourself.
+- **The dependency tree now contains crates that can use the network**, brought
+  in by the toolkit. WinRemap never calls them and still makes no network
+  connection; the UI tests check that the running program holds no open socket.
+- **The windows use less memory.** With both open, about 31 MB of private memory
+  instead of about 90 MB, and about 10 MB instead of about 69 MB once they are
+  closed again (measured in a virtual machine). Processor use while they are
+  closed is about the same as in 1.0.1 (ADR 0095).
+- **WinRemap is DPI-aware from start-up.** The windows are sharp on a scaled
+  display instead of being stretched by Windows. The IME indicator and the
+  macro-recording banner keep the size they had (ADR 0091).
+
+### Known issues
+
+- With `[macro] delay_ms` set, a modifier key pressed while a recorded macro is
+  replaying combines with the commands still to come, so a recorded letter can
+  arrive as a shortcut such as Select All. Not new in this version. Wait for the
+  replay to finish (at most 0.3 seconds) before pressing Ctrl, Alt, Shift or
+  Win.
+- The current WinUI Notepad drops keys from macros sent without a pause, and
+  still dropped some at `delay_ms = 8`. `15` worked.
+
 ## [1.0.1] - 2026-09-14
 
 A fix-only release for two things about the tray noticed after 1.0.0: how the

@@ -48,6 +48,13 @@ record_play  = "F10"    # press to replay
   </ul>
   <p><code>delay_ms</code> paces a replay exactly as it paces a config macro — see
   <a href="config.html#sections"><code>[macro]</code> in the configuration guide</a>.</p>
+  <div class="alert alert-warning d-flex gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+    <div><strong>Known issue.</strong> With <code>delay_ms</code> set, do not press Ctrl, Alt,
+    Shift or Win until a replay has finished (at most 0.3 seconds). The commands still to
+    come reach the application combined with the key you are holding, so a recorded letter
+    can arrive as a shortcut such as Select All.</div>
+  </div>
 
   <div class="alert alert-info d-flex gap-2" role="alert">
     <i class="bi bi-info-circle-fill flex-shrink-0"></i>

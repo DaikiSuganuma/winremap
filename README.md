@@ -181,8 +181,9 @@ complete examples.
   first chord is swallowed and the next keystroke completes the binding.
   An array RHS (`["C-Home", "C-S-End"]`, up to 8) taps each chord in order.
 - `[macro]` `delay_ms = 8` (0-15) paces macro strokes for apps that
-  drop burst-injected input (e.g. the WinUI Notepad); the `--macro-delay`
-  CLI flag overrides it for experiments. The same section configures macro
+  drop burst-injected input. If strokes still go missing, raise it: the
+  current WinUI Notepad needs `15`. The `--macro-delay` CLI flag overrides it
+  for experiments. The same section configures macro
   recording (below).
 - Config errors are reported with line numbers, all at once. Reloading a
   broken config from the tray keeps the previous working config.
@@ -232,6 +233,10 @@ What is worth knowing before relying on it:
   you disable WinRemap or reload the config — the keys that would end it
   come from that file.
 - `delay_ms` paces a replay just as it paces a config macro.
+- **Known issue:** with `delay_ms` set, do not press Ctrl, Alt, Shift or Win
+  until a replay has finished (at most 0.3 seconds). The commands still to
+  come reach the application combined with the key you are holding, so a
+  recorded letter can arrive as a shortcut such as Select All.
 
 ### IME status indicator (optional)
 
@@ -426,9 +431,11 @@ repository, point your AI agent at it, and describe the feature you want.
 
 ## Security
 
-- WinRemap **never logs or stores keystrokes** and contains **no network
-  code** (no telemetry, no auto-update). The code base enforces this by
-  policy; see [AGENTS.md](AGENTS.md).
+- WinRemap **never logs or stores keystrokes** and **makes no network
+  connections** (no telemetry, no auto-update). The code base enforces this by
+  policy; see [AGENTS.md](AGENTS.md). WinRemap's own code contains no network
+  code. Since 2.0 the toolkit its windows are drawn with brings crates that
+  can use the network into the dependency tree; WinRemap never calls them.
 - Official builds come from **two** channels: the
   [Microsoft Store](https://apps.microsoft.com/detail/9N6TQDXRX5WV) (signed by
   Microsoft) and
@@ -444,13 +451,18 @@ repository, point your AI agent at it, and describe the feature you want.
   keybinding configuration for Keyhac (MIT)
 - [xremap](https://github.com/xremap/xremap) — the architectural reference
   for per-application remapping on Linux (MIT)
-- [Bootstrap Icons](https://icons.getbootstrap.com/) — the tray menu icons
-  (MIT), rasterized at build time from the SVGs in `assets/icons/`
+- [Bootstrap Icons](https://icons.getbootstrap.com/) — the icons in the tray
+  menu and on the buttons of the windows (MIT), from the SVGs in
+  `assets/icons/`
+- [GPUI](https://github.com/zed-industries/gpui) and
+  [GPUI Component](https://crates.io/crates/gpui-component) — the toolkit the
+  settings and log windows are drawn with (Apache-2.0), and
+  [Lucide](https://lucide.dev), the icons its parts use (ISC)
 
 ## License
 
 [MIT](LICENSE) — Copyright (c) 2026 Daiki Suganuma
 
-Bootstrap Icons is MIT too, and its pixels are embedded in `winremap.exe`, so
-its notice ships with the binary: see
+Bootstrap Icons (MIT), GPUI and GPUI Component (Apache-2.0) and Lucide (ISC)
+are embedded in `winremap.exe`, so their notices ship with the binary: see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

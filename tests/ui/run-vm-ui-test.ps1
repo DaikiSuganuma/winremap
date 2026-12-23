@@ -33,7 +33,7 @@
     repoints it sends another project's commands to this guest.
 
     Create the VM once with (from windows-utility\test-vm\scripts):
-      $cfg = "D:\Projects\GitHub\winremap\.secrets\test-vm.json"
+      $cfg = "C:\Projects\GitHub\winremap\.secrets\test-vm.json"
       .\clone-vm-vmware.ps1 -NewVMName winremap-test -Snapshot ready `
           -SourceConfigPath ..\..\.secrets\test-vm.template-win11.json `
           -NewConfigPath $cfg
@@ -64,7 +64,7 @@ param(
     # windows-utility's guest-command entry point, used for the revert. It
     # provides the environment; what runs in it — the binary, the fixtures, the
     # checks — is ours.
-    [string]$EntryScript = "D:\Projects\GitLab\windows-utility\test-vm\scripts\run-in-vm-vmware.ps1",
+    [string]$EntryScript = "C:\Projects\GitLab\windows-utility\test-vm\scripts\run-in-vm-vmware.ps1",
     [string]$Snapshot = "ready",
     # Reuses the running guest as-is. For iterating on a check only: results
     # are not reproducible once a check has left state behind.
@@ -76,7 +76,11 @@ param(
     [switch]$DumpUia,
     # File name under this repository's .secrets (or a full path) naming the VM
     # to run against. The default is this suite's own guest, winremap-test.
-    [string]$VmConfig = "test-vm.json"
+    [string]$VmConfig = "test-vm.json",
+    # Runs this binary instead of building one, for putting an older release
+    # through the same measurement (93-idle-cpu). A check that needs the
+    # test-inject build cannot tell that it was handed another.
+    [string]$ExePath
 )
 
 Set-StrictMode -Version Latest
@@ -165,31 +169,30 @@ function Reset-Guest {
 
 function Build-Binary {
     param([bool]$TestInject)
-    # Separate target dirs: both binaries can be needed in one run, and they
-    # would otherwise overwrite each other at target\release\winremap.exe.
+    if ($ExePath) { return (Resolve-Path -LiteralPath $ExePath).ProviderPath }
+    # Separate target dirs: both can be needed in one run, and
+    # they would otherwise overwrite each other at target\release\winremap.exe.
     #
     # Neither is the ordinary target\release, on purpose. A developer running
     # WinRemap from their own build holds that file open, and Windows will not
     # let cargo replace a running executable - the build then fails with
     # "access denied" and the suite looks broken while nothing is (2026-07-29).
     $targetDir = if ($TestInject) { "target\ui-test-inject" } else { "target\ui-release" }
+    $features = @()
+    if ($TestInject) { $features += "test-inject" }
     $exe = Join-Path $repoRoot "$targetDir\release\winremap.exe"
     if ($SkipBuild) {
         if (-not (Test-Path $exe)) { throw "-SkipBuild was given but $exe does not exist" }
         return $exe
     }
-    $label = if ($TestInject) { "release + test-inject" } else { "release" }
+    $label = (@("release") + $features) -join " + "
     Write-Host "  building ($label)..." -ForegroundColor Gray
     Push-Location $repoRoot
     try {
         # Out-Host, not the pipeline: anything cargo writes to stdout would
         # otherwise be returned alongside the path this function yields.
-        if ($TestInject) {
-            cargo build --release --features test-inject --target-dir $targetDir | Out-Host
-        }
-        else {
-            cargo build --release --target-dir $targetDir | Out-Host
-        }
+        # An empty --features is accepted, which keeps this one command.
+        cargo build --release --features ($features -join ",") --target-dir $targetDir | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
     }
     finally { Pop-Location }
@@ -317,6 +320,35 @@ $checks = [ordered]@{
         # tree said nothing had arrived.
         Files = @("foreground-line-switched.png", "foreground-line-back.png")
     }
+    # The GUI thread and its two windows as things that open, close and come
+    # back (ADR 0089): written when the windows moved to gpui, whose loop keeps
+    # running with no window at all. The name is from then.
+    "10-gpui-shell" = @{ Script = "10-gpui-shell.ps1"; Result = "10-gpui-shell.txt"; NeedsTray = $true }
+    # Edit mode end to end: typing, the live readings, save, revert, the
+    # footer's questions, the foreground capture, a slider.
+    "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true }
+    # Not a check: four photographs of the settings window. Whether a window reads well is
+    # something no assertion covers. Run it by name.
+    "91-settings-shots" = @{ Script = "settings-shots.ps1"; Result = "91-settings-shots.txt"; NeedsTray = $true
+        Diagnostic = $true
+        Files      = @("settings-general.png", "settings-keymap.png", "settings-edit-keymap.png", "settings-edit-general.png")
+    }
+    # Not a check: leaves the settings window open in edit mode, in Japanese,
+    # for a person to type into with the IME. Run it by name. LeaveRunning
+    # keeps the guest as the script left it: the usual revert afterwards would
+    # take the window away before anyone reached it.
+    "92-ime-manual" = @{ Script = "ime-manual-setup.ps1"; Result = "92-ime-manual.txt"; NeedsTray = $true
+        Diagnostic   = $true
+        LeaveRunning = $true
+        Files      = @("ime-manual.png")
+    }
+    # Not a check: CPU and memory with the windows open and after they are
+    # closed, for comparing two builds. Run it by name, with -ExePath for the
+    # older one.
+    "93-idle-cpu" = @{ Script = "idle-cpu.ps1"; Result = "93-idle-cpu.txt"; NeedsTray = $true
+        Diagnostic = $true
+        Files      = @("idle-reopened-log.png", "idle-reopened-settings.png")
+    }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
     # four conditions with an independent EVENT_SYSTEM_FOREGROUND client
@@ -396,7 +428,11 @@ function Invoke-Check {
 # run by name. Left in $checks so it keeps working — a probe kept outside the
 # runner rots, and this one is the record of how the defect was cornered.
 $requested = @(
-    if ($Check -eq "all") { $checks.Keys | Where-Object { -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic) } }
+    if ($Check -eq "all") {
+        $checks.Keys | Where-Object {
+            -not ($checks[$_].Contains("Diagnostic") -and $checks[$_].Diagnostic)
+        }
+    }
     else { $Check -split '[,\s]+' | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } }
 )
 $unknown = @($requested | Where-Object { -not $checks.Contains($_) })
@@ -413,7 +449,13 @@ foreach ($name in $requested) {
     $results[$name] = $verdict
 }
 
-if (-not $NoRevert) {
+# A check that sets the guest up for a person asks for it to be left alone;
+# the next run reverts it.
+$leave = @($requested | Where-Object { $checks[$_].Contains("LeaveRunning") -and $checks[$_].LeaveRunning }).Count -gt 0
+if ($leave) {
+    Write-Host "`nleaving the guest running, as the check asked" -ForegroundColor Yellow
+}
+elseif (-not $NoRevert) {
     # Leaves no resident WinRemap or global hook behind in the guest.
     Write-Host "`ncleaning up..." -ForegroundColor Gray
     Invoke-VmrunHost revertToSnapshot $script:vm.VmxPath $Snapshot | Out-Null

@@ -11,12 +11,15 @@
 
     This script takes those same PNGs and cuts the margin back to a thin
     border, so one capture serves both purposes and the two can never drift
-    apart. Output goes to site/assets/screenshots/ because GitHub Pages
+    apart. Output goes to site-src/static/assets/screenshots/, which
+    site-src/build.ps1 copies to site/assets/screenshots/ -- GitHub Pages
     publishes site/, and a README image path is resolved against the
-    repository -- so a single copy covers both.
+    repository, so that one generated copy covers both. Writing into site/
+    directly, as this script did before the site was generated (ADR 0066),
+    leaves site-src/ behind, and the next build puts the old images back.
 
-    Run it after capture-screenshots.ps1. The inputs are gitignored; the
-    outputs are committed.
+    Run it after capture-screenshots.ps1, then run site-src/build.ps1. The
+    inputs are gitignored; the outputs are committed.
 #>
 [CmdletBinding()]
 param(
@@ -34,7 +37,7 @@ Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $src = Join-Path $PSScriptRoot 'screenshots'
-$dst = Join-Path $root 'site\assets\screenshots'
+$dst = Join-Path $root 'site-src\static\assets\screenshots'
 
 if (-not (Test-Path $src)) {
     throw "no captures in $src -- run capture-screenshots.ps1 first"

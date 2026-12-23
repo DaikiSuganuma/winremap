@@ -128,7 +128,7 @@ flowchart TD
   > キーボードを差し替えたら、トレイメニューの［設定を再読み込み］を選んでください。
 - 修飾キー付きルール（`"C-h" = "Back"`）はそのコマンド（修飾キー＋キーの同時押し。英語ドキュメントでは chord）に完全一致し、修飾状態ごと置き換えます（アプリには素の Backspace が届く）。単キールール（`"CapsLock" = "LCtrl"`）は修飾キーの状態に関係なくキーだけを差し替えます
 - LHS を 2 ストローク（`"A-x h" = ...`）にすると Emacs 風プレフィックスキーになります（1 打鍵目は抑止され、次の打鍵で確定）。RHS を配列（`["C-Home", "C-S-End"]`、最大 8）にすると各コマンドを順にタップするマクロになります
-- `[macro]` セクションの `delay_ms = 8`（0-15）で、マクロの各ストローク間に待ち時間を入れられます。一括注入を取りこぼすアプリ（WinUI 版メモ帳等）向けの設定で、CLI の `--macro-delay` は実験用にこれを上書きします。v0.1 のトップレベル `macro_delay_ms` も引き続き有効です（ADR 0039）
+- `[macro]` セクションの `delay_ms = 8`（0-15）で、マクロの各ストローク間に待ち時間を入れられます。一括注入を取りこぼすアプリ向けの設定です。まだ抜ける場合は値を上げてください（現在の WinUI 版メモ帳では `15` が必要でした）。CLI の `--macro-delay` は実験用にこれを上書きします。v0.1 のトップレベル `macro_delay_ms` も引き続き有効です（ADR 0039）
 - 設定エラーは行番号付きで全件まとめて報告。壊れた設定をトレイからリロードした場合は直前の設定を維持します
 - マクロ記憶のキーも同じ `[macro]` セクションで設定します（下記）
 
@@ -159,6 +159,7 @@ record_play  = "F10"    # 再生
 - **記録するのは順序であって、タイミングではありません。** 各コマンドを順に 1 回ずつ叩きます。キーを押していた長さや、押しっぱなしにしながら別のキーを押したことは再現しません（Emacs のキーボードマクロと同じ性質です）
 - 記憶は 1 本だけ保持します（記憶し直すと上書き）。再生中に再生キーを押しても二重には走りません。また、WinRemap を無効にしたり設定をリロードしたりすると記憶中の内容は破棄されます（記憶終了キー自体が設定ファイルから来るためです）
 - 再生の間隔には `delay_ms` がそのまま使われます
+- **既知の問題:** `delay_ms` を設定しているときは、再生が終わるまで（最大 0.3 秒）Ctrl・Alt・Shift・Win を押さないでください。残りのコマンドが、押しているキーと組み合わさってアプリに届きます。記憶した文字が「すべて選択」などのショートカットとして働くことがあります
 
 ### IME 状態インジケーター（任意）
 
@@ -241,7 +242,7 @@ WinRemap は主に AI エージェント（Claude Code）が開発し、人間�
 
 ## セキュリティ
 
-- WinRemap は**キー入力の記録・保存を行わず**、**ネットワーク通信のコードを含みません**（テレメトリ・自動アップデートなし）。この方針はコードベースの規約として強制されています（[AGENTS.md](AGENTS.md)）
+- WinRemap は**キー入力の記録・保存を行わず**、**ネットワーク通信を行いません**（テレメトリ・自動アップデートなし）。この方針はコードベースの規約として強制されています（[AGENTS.md](AGENTS.md)）。WinRemap 自身のコードにネットワーク通信のコードはありません。2.0 からは、ウィンドウを描くツールキットの依存にネットワークを扱えるクレートが含まれますが、WinRemap はそれを呼びません
 - 公式の配布経路は **2 つ**です。[Microsoft Store](https://apps.microsoft.com/detail/9N6TQDXRX5WV)（Microsoft が署名）と [GitHub Releases](https://github.com/DaikiSuganuma/winremap/releases)（未署名。チェックサムとビルド来歴を検証できます）。他サイトで配布されているバイナリは非公式です。詳細は [SECURITY.md](SECURITY.md) を参照してください
 
 ## 謝辞
@@ -249,12 +250,13 @@ WinRemap は主に AI エージェント（Claude Code）が開発し、人間�
 - [Keyhac](https://sites.google.com/site/craftware/keyhac-ja)（craftware 氏）— 長年の利用を通じて本プロジェクトの出発点となったツール（MIT）
 - [fakeymacs](https://github.com/smzht/fakeymacs)（smzht 氏）— Keyhac 用の Emacs 風キーバインド設定集（MIT）
 - [xremap](https://github.com/xremap/xremap) — Linux におけるアプリ別リマップのアーキテクチャ参考（MIT）
-- [Bootstrap Icons](https://icons.getbootstrap.com/) — トレイメニューのアイコン（MIT）。`assets/icons/` の SVG をビルド時にラスタライズして使用
+- [Bootstrap Icons](https://icons.getbootstrap.com/) — トレイメニューとウィンドウのボタンのアイコン（MIT）。`assets/icons/` の SVG を使用
+- [GPUI](https://github.com/zed-industries/gpui) と [GPUI Component](https://crates.io/crates/gpui-component) — 設定ウィンドウとログウィンドウを描くツールキット（Apache-2.0）。その部品が使うアイコンは [Lucide](https://lucide.dev)（ISC）
 
 ## ライセンス
 
 [MIT](LICENSE) — Copyright (c) 2026 Daiki Suganuma
 
-Bootstrap Icons も MIT ライセンスです。ラスタライズした画素が `winremap.exe` に
-埋め込まれるため、著作権表示とライセンス文を配布物に同梱しています
+Bootstrap Icons（MIT）、GPUI と GPUI Component（Apache-2.0）、Lucide（ISC）は
+`winremap.exe` に埋め込まれるため、著作権表示とライセンス文を配布物に同梱しています
 （[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）。

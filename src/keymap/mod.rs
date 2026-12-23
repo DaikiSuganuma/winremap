@@ -12,6 +12,7 @@
 mod control;
 mod layout;
 mod parse;
+pub mod sides;
 mod table;
 // Visible crate-wide: the reference US and JP keyboards it builds are what
 // let the config tests exercise both layouts too (ADR 0063).
@@ -97,7 +98,10 @@ pub fn combo_notation(combo: &KeyCombo, layout: &Layout) -> String {
     )
 }
 
-fn modifier_prefixes(mods: Mods) -> String {
+/// The `C-A-S-W-` prefixes a modifier set is written with, in the order the
+/// notation fixes. The one place that spelling lives: `Display`, the log and
+/// the settings window all go through here (v1.1 plan A2).
+pub fn modifier_prefixes(mods: Mods) -> String {
     let mut text = String::new();
     for (flag, prefix) in [
         (Mods::CTRL, "C-"),
