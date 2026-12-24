@@ -19,17 +19,8 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\02-config-display.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-28} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
 . "$PSScriptRoot\winapp-helpers.ps1"
@@ -114,12 +105,29 @@ foreach ($name in @("notepad.exe", "C-h", "Back")) {
 $absent = WinappFind $after "C-q"
 Check "absent-rule" ($absent.Count -eq 0) "a rule the config does not contain matches $($absent.Count) elements"
 
+# =========================================================================
+# symbol keys: one spelling everywhere (v2.1 plan X5)
+# =========================================================================
+# 0xBD prints "-" on both the US and the JP keyboard; 0xBA does not, so its
+# character is read off the input column and expected again in the output.
 Say ""
-Say ("=== wall clock: {0:mm\:ss} ===" -f $total.Elapsed)
+Say "=== symbol keys ==="
+Start-App "C:\Test\overlays.toml" "en" | Out-Null
+Open-Settings | Out-Null
+$w = Get-WindowLike "*ettings*"
+$texts = @(Get-Texts $w)
+foreach ($t in $texts) { Say ("  | " + $t) }
+Check "symbols-play-key" ($texts -ccontains "C--") "the play key is written with the character on it"
+$row = Find-Named $w "symbols"
+if ($row) { Invoke-Element $row | Out-Null }
+Start-Sleep -Seconds 2
+$texts = @(Get-Texts (Get-WindowLike "*ettings*"))
+foreach ($t in $texts) { Say ("  | " + $t) }
+$face = $texts | Where-Object { $_ -match '^C-([^A-Za-z0-9.])$' } | ForEach-Object { $_.Substring(2) } | Select-Object -First 1
+Check "symbols-input" $face "the input column shows 'C-$face'"
+Check "symbols-output" ($texts -ccontains "S-$face") "the output says S-$face"
+Check "symbols-macro" ($texts -ccontains ("C-$face " + [char]0x2192 + " S--")) "and so does the macro"
+Check "symbols-no-alias" (-not ($texts -match "Oem")) "no layout-independent alias on the page"
+
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

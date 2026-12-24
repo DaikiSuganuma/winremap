@@ -5,6 +5,12 @@ description: WinRemap の受け入れテストを対話で進める。チェッ�
 
 # 受け入れテストの司会
 
+> **まず自動の検査で済ませる（[ADR 0100](../../../docs/v2.1/decisions/0100-acceptance-without-a-person.md)、2026-12-24）。**
+> リリースの条件は `tests/ui/run-vm-ui-test.ps1` で、人の受け入れではない。配布するビルドのリマップも、
+> VM の仮想キーボードから打って確かめられる。「受け入れをやる」と言われたら、先にそれを全部通して結果を
+> 記録し、**VM で作れない項目だけ**を下の対話で行う。オーナーが普段使いで気づいたことの報告は、
+> [05_ui-test-automation.md §12](../../../docs/05_ui-test-automation.md) の順で検査にする。
+
 **司会はあなた（AI エージェント）が務める。** 質問と選択はこの会話欄で行い、
 [`tests/acceptance/run-acceptance.ps1`](../../../tests/acceptance/run-acceptance.ps1)
 は道具として呼ぶだけ（[ADR 0070](../../../docs/v0.8/decisions/0070-agent-led-acceptance.md)）。

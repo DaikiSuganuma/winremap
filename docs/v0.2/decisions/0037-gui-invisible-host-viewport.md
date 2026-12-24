@@ -1,6 +1,6 @@
 # ADR 0037: eframe のルートビューポートは不可視のホストにし、実ウィンドウは全て子にする
 
-- ステータス: accepted（[ADR 0035](0035-gui-single-event-loop-multi-viewport.md) のウィンドウ構成を差し替える）
+- ステータス: superseded by [0089](../../v2.0/decisions/0089-gui-framework-gpui.md)（gpui は窓が 0 枚でも動き続けるので、不可視のホストは無くなった。2026-12-24 に整理）。元のステータス: accepted（[ADR 0035](0035-gui-single-event-loop-multi-viewport.md) のウィンドウ構成を差し替える）
 - 日付: 2026-07-21
 - 作成: Claude Code（AI モデル: claude-opus-4-8）／レビュー・承認: オーナー
 

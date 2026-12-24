@@ -7,7 +7,6 @@
 //!
 //! When adding a message, define BOTH languages — a missing translation is a
 //! review blocker (guidelines §11).
-
 //!
 //! One file per audience (v1.1 plan D2): `startup` for the lines the
 //! session begins and ends with, `cli` for `--help` and argument errors,

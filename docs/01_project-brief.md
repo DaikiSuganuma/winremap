@@ -138,6 +138,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `engine/` | フックの判断 — 修飾キーの論理状態、押下中のキー、2 ストローク、メニューガード、記憶キー、注入イベント。固定長・`Copy` の `Decision` を返す（ADR 0086） |
 | `recorder.rs` | マクロ記憶の状態機械（ADR 0043） |
 | `ime_indicator_settings.rs` | `[ime_indicator]` の設定値 |
+| `strokes/` | 送るキーの列の決定（代わりのキー、修飾キーの一時解除と復元、メニューのマスク）と、記憶したマクロの再生の手順（`replay`。[ADR 0099](v2.1/decisions/0099-replay-asks-the-keyboard.md)・[ADR 0098](v2.1/decisions/0098-strokes-in-the-library.md)） |
 
 **バイナリ（Win32 と UI）**
 
@@ -145,8 +146,9 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 |---|---|---|
 | `main.rs` | 起動の順序（`cli` → 設定ファイルの決定 → 単一インスタンス → 読み込み → 常駐） | なし |
 | `cli.rs` | コマンドライン引数の解析（副作用なし） | なし |
+| `live_config.rs` | 設定ファイルを読んで動作中の表と入れ替える。起動と再読み込みの共通の手順（[ADR 0096](v2.1/decisions/0096-one-load-procedure.md)） | なし |
 | `hook/` | コールバック（`mod`）、デバッグ行のリング（`debug`）、記憶イベントのリング（`record`）、単一インスタンス（`instance`）、メッセージループ（`message_loop`） | `mod` / `instance` / `message_loop` |
-| `sender.rs` | `SendInput` のバッチ送出と注入マーカー（ADR 0006） | あり |
+| `sender.rs` | `strokes` が決めた列を `SendInput` で送る。注入マーカー（ADR 0006）とマクロの間隔 | あり |
 | `window.rs` | 前面ウィンドウの exe 名のキャッシュ（`SetWinEventHook`、ADR 0065） | あり |
 | `layout.rs` | キーボード配列の読み取り（`MapVirtualKeyW` / `VkKeyScanW`、ADR 0063） | あり |
 | `keyname.rs` | ログのキー名（ADR 0058） | あり |
@@ -155,10 +157,11 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `notify.rs` | コンソールの接続・切り離し・`--debug` の専用コンソール、通知ダイアログ（ADR 0029・0062・0068） | あり |
 | `thread_msg.rs` | 機能スレッドへのメッセージとタイマー（ADR 0085） | あり |
 | `worker.rs` | 機能スレッドの起動・停止（ADR 0085） | なし |
+| `overlay_window.rs` | インジケーターとバナーの窓（作成・タイマー・描画の配管。[ADR 0097](v2.1/decisions/0097-overlay-window.md)） | あり |
 | `wide.rs` | UTF-16 への変換（§5-7） | なし |
 | `cursor/` | IME 状態によるカーソルの着色と復元（`mod` / `scale` / `tint` / `gdi` / `pixels`。ADR 0067・0073・0076） | `pixels` 以外 |
-| `ime_indicator/` | IME インジケーター（`mod` 司令、`decide` 判断、`detect` 照会、`overlay` 窓） | `detect` / `overlay` |
-| `macro_record/` | マクロ記憶の再生スレッドとバナー（`mod` 司令、`banner` 窓） | `banner` |
+| `ime_indicator/` | IME インジケーター（`mod` 司令、`decide` 判断、`detect` 照会、`overlay` パネル） | `detect` / `overlay` |
+| `macro_record/` | マクロ記憶の再生スレッドとバナー（`mod` 司令、`banner` バナー） | `banner` |
 | `gui/` | 2 層に分かれる（[ADR 0093](v2.0/decisions/0093-gui-drawing-layer.md)）。**知っていること・すること**: どの窓を開くか（`mod`）、設定ウィンドウの状態・下書き・保存の手順（`config_window/`）、ログのバッファ（`log`）、共有状態（`state`）、フォルダ監視（`watch`）、アイコン（`icons`）、Win32（`win32`）。**描くこと**: `gpui/`（ループ `host`、`log_window`、`settings/`、色 `look`）。ツールキットの名前を書いてよいのは `gpui/` の下だけ（`tests/invariants.rs` が検査する） | `win32` |
 | `i18n/` | UI 文言（日本語・英語。読み手ごとのファイル） | なし |
 | `theme.rs` | 色と寸法（guidelines §12） | なし |
@@ -237,20 +240,21 @@ winremap/
 ├── docs/
 │   ├── 01_project-brief.md … 06_icon-assets.md   # アプリ全体の文書（README.md が索引）
 │   ├── decisions-index.md      # ADR の通し索引
-│   └── v0.1/ … v2.0/           # 版ごとの開発計画・受け入れ・decisions/・notes/
+│   └── v0.1/ … v2.1/           # 版ごとの開発計画・受け入れ・decisions/・notes/
 ├── examples/                   # サンプル設定（minimal / emacs / personal-ja）、registry/、道具 2 本（app_icons / msix_assets）
 ├── installer/                  # Inno Setup
 ├── packaging/                  # winget / scoop / msix
 ├── site-src/ → site/           # ヘルプサイトの原稿と、Zola が生成してコミットする成果物（ADR 0066）
 ├── src/
-│   ├── lib.rs                  # ライブラリ crate `winremap`: keymap/ config/ engine/ recorder.rs ime_indicator_settings.rs
-│   ├── main.rs                 # バイナリ: cli.rs hook/ sender.rs window.rs layout.rs keyname.rs clock.rs package.rs
-│   │                           #   notify.rs thread_msg.rs worker.rs wide.rs cursor/ ime_indicator/ macro_record/
+│   ├── lib.rs                  # ライブラリ crate `winremap`: keymap/ config/ engine/ strokes/ recorder.rs ime_indicator_settings.rs
+│   ├── main.rs                 # バイナリ: cli.rs live_config.rs hook/ sender.rs window.rs layout.rs keyname.rs clock.rs package.rs
+│   │                           #   notify.rs thread_msg.rs worker.rs overlay_window.rs wide.rs cursor/ ime_indicator/ macro_record/
 │   │                           #   gui/（描く層は gui/gpui/） i18n/ theme.rs tray.rs
 │   └── <module>/tests.rs       # フォルダ化したモジュールのテスト（guidelines §5）
 └── tests/
     ├── keymap_test.rs          # 公開 API 越しの結合テスト（サンプル設定が常にパースできる）
     ├── invariants.rs           # 不変条件の機械検査（ADR 0083）
+    ├── docs.rs                 # 文書の検査（相対リンク、ADR と索引の一致）
     ├── unsafe-allowlist.txt    # unsafe を書いてよいファイルの正本
     ├── acceptance/             # 受け入れの対話ハーネスと設定（ADR 0069・0070）
     └── ui/                     # VM での UI テスト（05_ui-test-automation.md）
@@ -271,7 +275,7 @@ winremap/
 低レベルフックは CI（GitHub Actions のヘッドレス Windows）では実動テストできない。そのため次の分担とする。
 
 - **CI で回す自動テスト**: キー記法パース、キーマップのマッチング（プロセス名 → 適用ルール解決）、TOML 設定の検証エラー。すべて純粋関数として `cargo test` 対象にする
-- **手動受け入れテスト**（リリース前に人間が実施、`docs/` にチェックリスト化）:
+- **VM での受け入れテスト**（リリース前に AI が実施。配布するビルドを VM の仮想キーボードから打って確かめる。[ADR 0100](v2.1/decisions/0100-acceptance-without-a-person.md)、手順は [05_ui-test-automation.md](05_ui-test-automation.md)）。人は日常の運用で気づいたことを報告する。観点は次のとおり:
   1. PHPStorm のターミナルで Ctrl+H が1文字削除になる（発端の問題）
   2. 他アプリ（メモ帳、ブラウザ）で Ctrl+H が変換されない
   3. 他のキーフック常駐ソフト（Keyhac 等）との併用確認（検証時は片方のフックを OFF にして切り替え比較する。二重フックは挙動が不定になる）

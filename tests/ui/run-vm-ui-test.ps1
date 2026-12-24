@@ -159,9 +159,22 @@ function Invoke-Vmrun {
 #
 # The entry script needs a command, and there is nothing useful to run yet:
 # the payload is copied after the revert, because the revert would wipe it.
+#
+# A check that presses real keys needs a line in the .vmx, which VMware reads
+# at power-on: so there the revert is ours and the entry script only boots.
 function Reset-Guest {
+    param([bool]$HostKeys = $false)
+    $restore = @{ Restore = $true; Snapshot = $Snapshot }
+    if ($HostKeys) {
+        # The state is about to be thrown away, so there is nothing to shut
+        # down properly. Fails when the guest is off, which is just as well.
+        Invoke-VmrunHost stop $script:vm.VmxPath hard | Out-Null
+        if ((Invoke-VmrunHost revertToSnapshot $script:vm.VmxPath $Snapshot) -ne 0) { throw "reverting to '$Snapshot' failed" }
+        Enable-HostKeys
+        $restore = @{}
+    }
     Write-Host "  reverting to '$Snapshot' and waiting for the guest..." -ForegroundColor Gray
-    & $EntryScript -ConfigPath $script:vmConfigPath -Restore -Snapshot $Snapshot `
+    & $EntryScript -ConfigPath $script:vmConfigPath @restore `
         -Command "Write-Output 'guest is ready'" -TimeoutMin 5 6>&1 2>&1 |
         ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
     if ($LASTEXITCODE -ne 0) { throw "reverting to '$Snapshot' failed" }
@@ -217,6 +230,8 @@ function Copy-Payload {
     # 00-regression needs (v0.2 B1-3 named it suganuma.toml, since renamed).
     $payload += (Join-Path $repoRoot "examples\minimal.toml")
     $payload += (Join-Path $repoRoot "examples\personal-ja.toml")
+    # The acceptance checklists' own config, for 95-log-capture.
+    $payload += (Join-Path $repoRoot "tests\acceptance\manual-minimum.toml")
     $payload += @(Get-ChildItem (Join-Path $PSScriptRoot "fixtures\*.toml") | ForEach-Object { $_.FullName })
     $payload += @(Get-ChildItem (Join-Path $PSScriptRoot "guest\*.ps1") | ForEach-Object { $_.FullName })
     foreach ($local in $payload) {
@@ -278,6 +293,9 @@ function Set-TrayIconPromoted {
 # Each one writes CHECK/RESULT/FAILED lines to a file in the guest, because
 # vmrun does not carry guest stdout back: a script that dies silently would
 # otherwise look exactly like one that never ran.
+#
+# HostKeys marks a check whose keys are pressed on the virtual machine's
+# keyboard from out here (host-keys.ps1). It runs the build that ships.
 $checks = [ordered]@{
     # Runs before the rest: if the windows expose nothing, every check after it
     # fails for the same reason and the summary says so nine times.
@@ -320,6 +338,15 @@ $checks = [ordered]@{
         # tree said nothing had arrived.
         Files = @("foreground-line-switched.png", "foreground-line-back.png")
     }
+    # A macro replayed while modifiers are pressed on top of it (ADR 0099).
+    "07-macro-replay" = @{ Script = "07-macro-replay.ps1"; Result = "07-macro-replay.txt"; NeedsTray = $false; HostKeys = $true
+        Files = @("macro-replay.png")
+    }
+    # H-1 and H-2: the terminal the project started from, and typing that keeps
+    # its pace while the IME and the pointer's colour change under it.
+    "08-typing" = @{ Script = "08-typing.ps1"; Result = "08-typing.txt"; NeedsTray = $false; HostKeys = $true
+        Files = @("typing-terminal.png", "typing-ime.png")
+    }
     # The GUI thread and its two windows as things that open, close and come
     # back (ADR 0089): written when the windows moved to gpui, whose loop keeps
     # running with no window at all. The name is from then.
@@ -327,6 +354,13 @@ $checks = [ordered]@{
     # Edit mode end to end: typing, the live readings, save, revert, the
     # footer's questions, the foreground capture, a slider.
     "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true }
+    # A save that changes nothing gives back the same bytes (R-2).
+    "12-config-roundtrip" = @{ Script = "12-config-roundtrip.ps1"; Result = "12-config-roundtrip.txt"; NeedsTray = $true }
+    # Which file the next start opens, and a start that outlives its terminal
+    # (F-1 to F-4 and H-10).
+    "13-config-files" = @{ Script = "13-config-files.ps1"; Result = "13-config-files.txt"; NeedsTray = $true; HostKeys = $true
+        Files = @("config-files-menu.png")
+    }
     # Not a check: four photographs of the settings window. Whether a window reads well is
     # something no assertion covers. Run it by name.
     "91-settings-shots" = @{ Script = "settings-shots.ps1"; Result = "91-settings-shots.txt"; NeedsTray = $true
@@ -349,6 +383,19 @@ $checks = [ordered]@{
         Diagnostic = $true
         Files      = @("idle-reopened-log.png", "idle-reopened-settings.png")
     }
+    # Not a check: the two overlay windows and a page of symbol keys, for
+    # comparing two builds. Run it by name, with -ExePath for the older one
+    # (a test-inject build of it).
+    "94-overlay-shots" = @{ Script = "overlay-shots.ps1"; Result = "94-overlay-shots.txt"; NeedsTray = $true; NeedsInject = $true
+        Diagnostic = $true
+        Files      = @("overlay-ime-on.png", "overlay-recording.png", "symbols-general.png", "symbols-keymap.png")
+    }
+    # Not a check: the --debug log of a fixed sequence, for comparing the lines
+    # of two releases (R-1). Run it by name, with -ExePath for the older one.
+    "95-log-capture" = @{ Script = "log-capture.ps1"; Result = "95-log-capture.txt"; NeedsTray = $false; NeedsInject = $true
+        Diagnostic = $true
+        Files      = @("log-capture.log")
+    }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
     # four conditions with an independent EVENT_SYSTEM_FOREGROUND client
@@ -360,10 +407,26 @@ $checks = [ordered]@{
 }
 
 function Invoke-GuestCheck {
-    param([string]$ScriptName, [string]$ResultName, [bool]$Verbose, [string[]]$Files = @())
+    param([string]$ScriptName, [string]$ResultName, [bool]$Verbose, [string[]]$Files = @(), [bool]$HostKeys = $false)
     $ps = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
-    Invoke-Vmrun runProgramInGuest $script:vm.VmxPath -interactive $ps `
-        "-NoProfile" "-ExecutionPolicy" "Bypass" "-File" "$guestDir\$ScriptName" | Out-Null
+    if ($HostKeys) {
+        # In the background, because the script waits for us to press its keys.
+        # Its arguments carry the password: never echo them.
+        $psi = [System.Diagnostics.ProcessStartInfo]::new($script:vmrun)
+        foreach ($arg in @("-T", "ws", "-gu", $script:vm.UserName, "-gp", $script:vm.Password, "runProgramInGuest",
+                $script:vm.VmxPath, "-interactive", $ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "$guestDir\$ScriptName")) {
+            $psi.ArgumentList.Add($arg)
+        }
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $process = [System.Diagnostics.Process]::Start($psi)
+        try { Invoke-HostKeys -Process $process } catch { Write-Host "  $_" -ForegroundColor Red }
+        $process.Dispose()
+    }
+    else {
+        Invoke-Vmrun runProgramInGuest $script:vm.VmxPath -interactive $ps `
+            "-NoProfile" "-ExecutionPolicy" "Bypass" "-File" "$guestDir\$ScriptName" | Out-Null
+    }
     # Screenshots and the like: evidence the verdict does not carry. Copied
     # before the result file is read, so they survive a failing check.
     foreach ($name in $Files) {
@@ -388,6 +451,7 @@ function Invoke-GuestCheck {
 
 # ---------------------------------------------------------------------------
 
+. "$PSScriptRoot\host-keys.ps1"
 $script:vmrun = Resolve-Vmrun
 $script:vm = Get-VmConfig
 Write-Host "  VM: $($script:vm.VMName)  ($script:vmConfigPath)" -ForegroundColor Gray
@@ -412,12 +476,13 @@ function Invoke-Check {
     # .Contains, not .Key: StrictMode makes reading an absent key an error, so
     # every optional field has to be asked for before it is read.
     $inject = $check.Contains("NeedsInject") -and $check.NeedsInject
+    $hostKeys = $check.Contains("HostKeys") -and $check.HostKeys
     $exe = Build-Binary -TestInject $inject
-    if (-not $NoRevert) { Reset-Guest }
+    if (-not $NoRevert) { Reset-Guest -HostKeys $hostKeys }
     Copy-Payload -Exe $exe
     if ($check.NeedsTray -and -not (Set-TrayIconPromoted)) { return "SETUP FAILED" }
     $files = if ($check.Contains("Files")) { $check.Files } else { @() }
-    return Invoke-GuestCheck -ScriptName $check.Script -ResultName $check.Result -Verbose $false -Files $files
+    return Invoke-GuestCheck -ScriptName $check.Script -ResultName $check.Result -Verbose $false -Files $files -HostKeys $hostKeys
 }
 
 # Split on whitespace as well as commas: PowerShell binds a comma-separated

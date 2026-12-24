@@ -52,78 +52,10 @@ pub fn drain_debug_log() {
     if !super::debug_enabled() {
         return;
     }
-    let texts = i18n::t();
     DEBUG_RING.with(|ring| {
         let mut ring = ring.borrow_mut();
         for event in ring.events.iter().take(ring.len).flatten() {
-            // Kind decides whether the simple view keeps the line; the tag is
-            // what the window puts in its gutter and the console prints in
-            // front of the text (ADR 0057).
-            let (kind, tag, line) = match event.action {
-                DebugAction::Pass => (
-                    Kind::Decision,
-                    texts.log_tag_decision,
-                    i18n::debug_key_pass(event.input),
-                ),
-                DebugAction::Chord(target) => (
-                    Kind::Decision,
-                    texts.log_tag_decision,
-                    i18n::debug_key_chord(event.prev, event.input, target),
-                ),
-                DebugAction::KeyOnly(vk) => (
-                    Kind::Decision,
-                    texts.log_tag_decision,
-                    i18n::debug_key_substituted(event.input, vk),
-                ),
-                DebugAction::Macro { elements, len } => {
-                    // Joined here, outside the hook, where allocation is fine.
-                    let steps = elements[..usize::from(len)]
-                        .iter()
-                        .map(crate::keyname::combo)
-                        .collect::<Vec<_>>()
-                        .join(" → ");
-                    (
-                        Kind::Decision,
-                        texts.log_tag_decision,
-                        i18n::debug_key_macro(event.prev, event.input, len, &steps),
-                    )
-                }
-                DebugAction::Prefix => (
-                    Kind::Decision,
-                    texts.log_tag_decision,
-                    i18n::debug_key_prefix(event.input),
-                ),
-                DebugAction::Swallow => (
-                    Kind::Decision,
-                    texts.log_tag_decision,
-                    i18n::debug_key_swallowed(event.prev, event.input),
-                ),
-                // A decision, but one a held key makes dozens of times a
-                // second. It belongs with the mechanics, or holding a key
-                // buries everything else in the simple view.
-                DebugAction::Repeat => (
-                    Kind::Detail,
-                    texts.log_tag_decision,
-                    i18n::debug_key_repeat(event.input),
-                ),
-                DebugAction::Physical { up } => (
-                    Kind::Detail,
-                    texts.log_tag_input,
-                    i18n::debug_physical(event.input.vk, up),
-                ),
-                DebugAction::Injected { vk, up, source } => {
-                    let source = match source {
-                        Injected::Remap => texts.debug_source_remap,
-                        Injected::Compensation => texts.debug_source_compensation,
-                        Injected::External => texts.debug_source_external,
-                    };
-                    (
-                        Kind::Detail,
-                        texts.log_tag_injected,
-                        i18n::debug_injected(vk, up, source),
-                    )
-                }
-            };
+            let (kind, tag, line) = describe(event);
             crate::gui::log::tagged(kind, tag, &line);
         }
         if ring.dropped > 0 {
@@ -134,6 +66,79 @@ pub fn drain_debug_log() {
         ring.len = 0;
         ring.dropped = 0;
     });
+}
+
+/// One event as the log shows it: which view keeps it, its tag, the text.
+/// Kind decides whether the simple view keeps the line; the tag is what the
+/// window puts in its gutter and the console prints in front of the text
+/// (ADR 0057).
+fn describe(event: &DebugEvent) -> (Kind, &'static str, String) {
+    let texts = i18n::t();
+    match event.action {
+        DebugAction::Pass => (
+            Kind::Decision,
+            texts.log_tag_decision,
+            i18n::debug_key_pass(event.input),
+        ),
+        DebugAction::Chord(target) => (
+            Kind::Decision,
+            texts.log_tag_decision,
+            i18n::debug_key_chord(event.prev, event.input, target),
+        ),
+        DebugAction::KeyOnly(vk) => (
+            Kind::Decision,
+            texts.log_tag_decision,
+            i18n::debug_key_substituted(event.input, vk),
+        ),
+        DebugAction::Macro { elements, len } => {
+            // Joined here, outside the hook, where allocation is fine.
+            let steps = winremap::keymap::join_steps(
+                elements[..usize::from(len)]
+                    .iter()
+                    .map(crate::keyname::combo),
+            );
+            (
+                Kind::Decision,
+                texts.log_tag_decision,
+                i18n::debug_key_macro(event.prev, event.input, len, &steps),
+            )
+        }
+        DebugAction::Prefix => (
+            Kind::Decision,
+            texts.log_tag_decision,
+            i18n::debug_key_prefix(event.input),
+        ),
+        DebugAction::Swallow => (
+            Kind::Decision,
+            texts.log_tag_decision,
+            i18n::debug_key_swallowed(event.prev, event.input),
+        ),
+        // A decision, but one a held key makes dozens of times a
+        // second. It belongs with the mechanics, or holding a key
+        // buries everything else in the simple view.
+        DebugAction::Repeat => (
+            Kind::Detail,
+            texts.log_tag_decision,
+            i18n::debug_key_repeat(event.input),
+        ),
+        DebugAction::Physical { up } => (
+            Kind::Detail,
+            texts.log_tag_input,
+            i18n::debug_physical(event.input.vk, up),
+        ),
+        DebugAction::Injected { vk, up, source } => {
+            let source = match source {
+                Injected::Remap => texts.debug_source_remap,
+                Injected::Compensation => texts.debug_source_compensation,
+                Injected::External => texts.debug_source_external,
+            };
+            (
+                Kind::Detail,
+                texts.log_tag_injected,
+                i18n::debug_injected(vk, up, source),
+            )
+        }
+    }
 }
 
 /// The `[前面]` lines after a foreground change, called from `window.rs` when

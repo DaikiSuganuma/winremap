@@ -1,20 +1,14 @@
-//! What the settings window shows while it is not being edited: the
-//! navigation tree, the breadcrumb, a keymap's targets and rules, the general
-//! settings, and the notation legend. What the rows *say* is computed by
+//! What the settings window shows while it is not being edited: a keymap's
+//! targets and rules, the general settings, and the notation legend. What the rows *say* is computed by
 //! `gui::config_window::rows`.
 
-use gpui::{
-    App, Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px,
-};
+use gpui::{App, Div, FontWeight, Window, div, prelude::*, px};
 use gpui_component::{
     ActiveTheme as _,
     button::{Button, ButtonVariants as _},
 };
 
-use super::SettingsWindow;
 use super::parts::{Labels, Tone, cell, icon, note, own_note, section, table, weak};
-use crate::gui::config_window::Selection;
-use crate::gui::config_window::labels::keymap_label;
 use crate::gui::config_window::rows::{
     SettingRow, ime_rows, macro_note_text, macro_rows, recorded_macro_text, rule_rows,
     shared_inputs,
@@ -25,128 +19,6 @@ use crate::i18n;
 use crate::theme::{self, CELL_PAD, NOTE_GAP, SECTION_TEXT};
 use winremap::config::comments::{ConfigComments, KeymapComments};
 use winremap::keymap::{AppFilter, Keymap, RemapTable};
-
-/// The navigation tree (v0.4 screen design §3): icons, an indent for the
-/// keymaps under their heading, no expand/collapse.
-pub(super) fn nav_list(
-    selection: Selection,
-    labels: &Labels,
-    table: &RemapTable,
-    cx: &mut Context<SettingsWindow>,
-) -> Div {
-    let texts = i18n::t();
-    let mut list = div()
-        .flex()
-        .flex_col()
-        .pt(px(4.0))
-        .child(nav_row(
-            "nav-general",
-            selection == Selection::General,
-            false,
-            Icon::Gear,
-            texts.config_general.into(),
-            Selection::General,
-            cx,
-        ))
-        // The group heading draws the tree's hierarchy; it is not a
-        // destination itself.
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .mt(px(8.0))
-                .pl(px(6.0))
-                .h(px(theme::NAV_ROW_HEIGHT))
-                .font_weight(FontWeight::BOLD)
-                .child(icon(Icon::Keyboard))
-                .child(labels.text(texts.config_keymaps)),
-        );
-    if table.keymaps.is_empty() {
-        list = list.child(weak(labels, texts.config_no_keymaps, cx));
-    }
-    for (index, keymap) in table.keymaps.iter().enumerate() {
-        list = list.child(nav_row(
-            ("nav-keymap", index),
-            selection == Selection::Keymap(index),
-            true,
-            Icon::Apps,
-            keymap_label(keymap).into(),
-            Selection::Keymap(index),
-            cx,
-        ));
-    }
-    list
-}
-
-/// One row of the navigation tree: an icon, a label, and — when selected — a
-/// full-width grey fill like Explorer's (owner decision 2026-07-22).
-///
-/// The row is the control, so the row carries the name: assistive technology
-/// and the UI tests see one tree item called by its label, which they can
-/// press, rather than a label inside something unnamed.
-pub(super) fn nav_row(
-    id: impl Into<gpui::ElementId>,
-    selected: bool,
-    indented: bool,
-    mark: Icon,
-    label: SharedString,
-    target: Selection,
-    cx: &mut Context<SettingsWindow>,
-) -> Stateful<Div> {
-    let theme = cx.theme();
-    let selection_fill = look::sidebar_selection_fill(theme);
-    let hover_fill = look::sidebar_hover_fill(theme);
-    div()
-        .id(id)
-        .role(Role::TreeItem)
-        .aria_label(label.clone())
-        .aria_selected(selected)
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap_1()
-        .h(px(theme::NAV_ROW_HEIGHT))
-        .px(px(6.0))
-        .rounded(px(2.0))
-        .cursor_pointer()
-        .when(indented, |row| row.pl(px(6.0 + theme::NAV_INDENT)))
-        .when(selected, |row| row.bg(selection_fill))
-        .when(!selected, |row| row.hover(|row| row.bg(hover_fill)))
-        .child(icon(mark))
-        .child(div().truncate().child(label))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.state.selection = target;
-            cx.notify();
-        }))
-}
-
-/// The breadcrumb over the detail pane: where you are, Explorer-style (v0.4
-/// screen design §4.1). Display only — the tree does the moving.
-pub(super) fn breadcrumb(
-    labels: &Labels,
-    table: &RemapTable,
-    selection: Selection,
-    cx: &App,
-) -> Div {
-    let texts = i18n::t();
-    let crumbs = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap_2()
-        .pt(px(f32::from(CELL_PAD)))
-        .child(weak(labels, texts.config_breadcrumb_root, cx))
-        .child(weak(labels, ">", cx));
-    match selection {
-        Selection::Keymap(index) if table.keymaps.get(index).is_some() => crumbs
-            .child(weak(labels, texts.config_keymaps, cx))
-            .child(weak(labels, ">", cx))
-            .child(labels.text(keymap_label(&table.keymaps[index]))),
-        // Mirrors the detail pane's reload fallback.
-        _ => crumbs.child(labels.text(texts.config_general)),
-    }
-}
 
 /// A keymap's targets and rules, as the live table has them.
 pub(super) fn keymap_pane(
@@ -159,32 +31,13 @@ pub(super) fn keymap_pane(
     cx: &App,
 ) -> Div {
     let texts = i18n::t();
-    let theme = cx.theme();
-    let mut pane = div().flex().flex_col().pt(px(8.0));
+    let mut pane = div().flex().flex_col().pt(px(theme::PANE_TOP_GAP));
     // No pane title: the breadcrumb and the tree already name the keymap,
     // and a third repetition said nothing new (owner feedback 2026-07-22).
     // The name row and its same-line comment carry what the file says.
     if !keymap.name.is_empty() {
-        // One "label  key = value" row. The TOML key is shown next to the
-        // friendly label so the window doubles as a map back to the file.
         pane = pane
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(labels.text(texts.config_field_name))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .font_family(theme.mono_font_family.clone())
-                            .text_size(theme.mono_font_size)
-                            .child(weak(labels, "name", cx))
-                            .child(weak(labels, "=", cx))
-                            .child(labels.text(keymap.name.clone())),
-                    ),
-            )
+            .child(name_row(labels, &keymap.name, cx))
             .children(note(labels, comments.and_then(|c| c.field("name")), cx));
     }
 
@@ -201,30 +54,7 @@ pub(super) fn keymap_pane(
             comments.and_then(|c| c.field("application")),
             cx,
         ));
-    pane = match &keymap.apps {
-        // One row, so the targets are always in the same place whichever
-        // form the keymap uses. The file may well have a comment on the
-        // `"*"` line; ours is only the fallback for a config that says
-        // nothing.
-        AppFilter::All { .. } => pane.child(app_table(
-            labels,
-            &[texts.config_apps_all.to_owned()],
-            &|_| {
-                comments
-                    .and_then(|c| c.app("*"))
-                    .or(Some(texts.config_apps_all_note))
-            },
-            window,
-            cx,
-        )),
-        AppFilter::Names(names) => pane.child(app_table(
-            labels,
-            names,
-            &|name| comments.and_then(|c| c.app(name)),
-            window,
-            cx,
-        )),
-    };
+    pane = pane.child(target_table(labels, keymap, comments, window, cx));
 
     if let AppFilter::All { exclude } = &keymap.apps {
         pane = pane
@@ -260,6 +90,63 @@ pub(super) fn keymap_pane(
     .child(div().h(px(theme::SECTION_GAP)))
 }
 
+/// One "label  key = value" row. The TOML key is shown next to the friendly
+/// label so the window doubles as a map back to the file.
+fn name_row(labels: &Labels, name: &str, cx: &App) -> Div {
+    let texts = i18n::t();
+    let theme = cx.theme();
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(labels.text(texts.config_field_name))
+        .child(
+            div()
+                .flex()
+                .gap_2()
+                .font_family(theme.mono_font_family.clone())
+                .text_size(theme.mono_font_size)
+                .child(weak(labels, "name", cx))
+                .child(weak(labels, "=", cx))
+                .child(labels.text(name.to_owned())),
+        )
+}
+
+/// The applications a keymap is for.
+fn target_table(
+    labels: &Labels,
+    keymap: &Keymap,
+    comments: Option<&KeymapComments>,
+    window: &Window,
+    cx: &App,
+) -> Div {
+    let texts = i18n::t();
+    match &keymap.apps {
+        // One row, so the targets are always in the same place whichever
+        // form the keymap uses. The file may well have a comment on the
+        // `"*"` line; ours is only the fallback for a config that says
+        // nothing.
+        AppFilter::All { .. } => app_table(
+            labels,
+            &[texts.config_apps_all.to_owned()],
+            &|_| {
+                comments
+                    .and_then(|c| c.app("*"))
+                    .or(Some(texts.config_apps_all_note))
+            },
+            window,
+            cx,
+        ),
+        AppFilter::Names(names) => app_table(
+            labels,
+            names,
+            &|name| comments.and_then(|c| c.app(name)),
+            window,
+            cx,
+        ),
+    }
+}
+
 /// Exe names one per row, each with whatever the user wrote next to it in
 /// the file: a comma-joined run of eight is unreadable, which is exactly what
 /// a global keymap's exclude list looks like.
@@ -286,7 +173,7 @@ fn app_table<'a>(
         table(
             labels,
             &[texts.config_column_app, texts.config_rule_comment],
-            180.0,
+            theme::APP_COLUMN_MIN,
             rows,
             window,
             cx,
@@ -345,7 +232,14 @@ fn rules(
     div()
         .flex()
         .flex_col()
-        .child(table(labels, &columns, 120.0, rows, window, cx))
+        .child(table(
+            labels,
+            &columns,
+            theme::RULE_COLUMN_MIN,
+            rows,
+            window,
+            cx,
+        ))
         .when(!shared.is_empty(), |pane| {
             pane.child(own_note(labels, texts.config_rule_shared_note))
         })
@@ -365,7 +259,7 @@ pub(super) fn general_pane(
     div()
         .flex()
         .flex_col()
-        .pt(px(8.0))
+        .pt(px(theme::PANE_TOP_GAP))
         .child(section(
             labels,
             Icon::Macro,
@@ -419,7 +313,14 @@ fn settings_table(labels: &Labels, rows: &[SettingRow<'_>], window: &Window, cx:
             ]
         })
         .collect();
-    table(labels, &columns, 110.0, rows, window, cx)
+    table(
+        labels,
+        &columns,
+        theme::SETTING_COLUMN_MIN,
+        rows,
+        window,
+        cx,
+    )
 }
 
 /// The macro held in memory right now, rendered the way a config macro is so
@@ -483,7 +384,7 @@ pub(super) fn notation_help(labels: &Labels, cx: &App) -> Div {
                 .flex()
                 .child(
                     div()
-                        .w(px(60.0))
+                        .w(px(theme::NOTATION_PREFIX_WIDTH))
                         .flex_none()
                         .font_family(theme.mono_font_family.clone())
                         .text_size(theme.mono_font_size)
@@ -495,7 +396,7 @@ pub(super) fn notation_help(labels: &Labels, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
-        .pt(px(8.0))
+        .pt(px(theme::PANE_TOP_GAP))
         .child(
             div()
                 .flex()

@@ -131,9 +131,7 @@ pub enum RecordNote {
     /// the macro-record thread's business (is it running, is there anything
     /// recorded, is a replay already under way), so the hook asks it and
     /// turns a refusal into the right [`RecordEvent`].
-    Play {
-        held: SideMods,
-    },
+    Play,
 }
 
 /// Debug lines one event can produce: the physical event, and the decision.
@@ -494,7 +492,7 @@ impl Engine {
             && let Some(event) = self.recorder.on_key(input, keys)
         {
             decision.record(match event {
-                RecordEvent::Play => RecordNote::Play { held: sides },
+                RecordEvent::Play => RecordNote::Play,
                 other => RecordNote::Event(other),
             });
             self.arm_menu_guard(input.mods);

@@ -25,17 +25,8 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\01-settings-window.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-28} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 # Start-App and Open-TrayMenu come from here; the winapp wrappers from the
 # other. Opening the menu stays a real right-click on the promoted icon: winapp
@@ -123,12 +114,5 @@ $waitEdit = WinappWaitFor "Edit" $target 5000
 Check "wait-for-edit" $waitEdit "wait-for finds the Edit button with no fixed sleep"
 
 # =========================================================================
-Say ""
-Say ("=== wall clock: {0:mm\:ss} ===" -f $total.Elapsed)
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

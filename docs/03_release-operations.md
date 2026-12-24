@@ -50,6 +50,8 @@ GitHub → リポジトリ → **Settings → Rules → Rulesets → New ruleset
 0. **リリースブランチ**: `git checkout -b release/0.3.0 develop`
 1. **受け入れテスト**: そのバージョンのチェックリストを実施し、結果を記録・コミットする（マージ前にリリースブランチ上で行う）。
 
+   **v2.1 以降、リリースの条件は自動の検査である**（[ADR 0100](./v2.1/decisions/0100-acceptance-without-a-person.md)）。AI が `cargo test` と `tests\ui\run-vm-ui-test.ps1` を全部通し、チェックリストに結果を書く。人の受け入れは条件にせず、日常の運用で気づいたことを報告してもらう（[05 §12](./05_ui-test-automation.md)）。以下の手動の項目についての記述は v2.0 までのもの。
+
    **v0.5 以降は「そのバージョンの 1 枚」だけを見ればよい。** v0.1〜v0.3 の約 200 項目は v0.5 で「自動で通す／手で通す／もう通さない」に仕分けてあり、手で通すものは [v0.5 チェックリスト §4](./v0.5/03_acceptance-checklist.md) の**手動最小集合 H-1〜H-9**（30〜40 分）に集約されている。各バージョンのチェックリストはこれを継承したうえで固有項目を足す形で作る。
 
    - 最新: [v0.8 受け入れチェックリスト](./v0.8/03_acceptance-checklist.md)（C-1〜C-5 ＋ M-1〜M-6 ＋ H-1〜H-10 ＋ MSIX 固有の P-1〜P-9）。**v0.8 以降、手動の項目は Claude Code との対話で進める**（`/acceptance`。[ADR 0069](./v0.8/decisions/0069-interactive-acceptance-harness.md)・[ADR 0070](./v0.8/decisions/0070-agent-led-acceptance.md)）
@@ -125,6 +127,10 @@ winget / scoop のマニフェストは公式 Releases の資産（URL と SHA25
 5. 更新自動化（[winget-releaser](https://github.com/vedantmgoyal9/winget-releaser) 等）を入れるかは [ADR 0045](./v0.3/decisions/0045-package-manager-channels.md) 決定 6 に従って判断する
 
 > 初回提出のみ審査に時間がかかる。README / ヘルプサイトの「パッケージマネージャーから入れる」記述は、マニフェストがマージされて初めて実際に解決するようになる。
+
+> **2026-12-24 マージ（v2.0.0）**: PR #515699 は 2026-12-23 23:20 UTC にマージされた（`Validation-Completed`・`Moderator-Approved`。検証の 10 段階はすべて成功）。マージされた manifest の URL と SHA256 は、Release の `winremap-setup.exe` と一致する。マージから約 1 時間の時点では、`winget source update` のあとも `winget show --versions` の先頭は 1.0.1 で、反映待ちだった。**同日 11 時台（マージから約 3 時間後）には 2.0.0 が出るようになった**。PR から届いた通知のメールは自動の検証と承認の知らせで、対応は要らない。
+
+> **2026-12-24 実施（v2.0.0）**: [PR #515699](https://github.com/microsoft/winget-pkgs/pull/515699) を出した。1.0.1 との差は同じ 7 行で、経路も同じ（fork のブランチ `winremap-2.0.0` へ Contents API で 3 本、読み戻して一致）。DLL チェック（両方の exe とも空）、`winget validate`（成功）、公開 URL から落とした `winremap-setup.exe` の SHA256 の一致を確認した。`winget install --manifest` は実行していない。**マージ待ち。**
 
 > **2026-09-14 実施（v1.0.1）**: [PR #434307](https://github.com/microsoft/winget-pkgs/pull/434307) を新規に出した。`manifests/d/DaikiSuganuma/WinRemap/1.0.1/` を足す形で、1.0.0 のマニフェストとの差は **7 行**（`PackageVersion` ×3・`ReleaseDate`・`InstallerUrl`・`InstallerSha256`・`ReleaseNotesUrl`）。`ProductCode` は据え置き。提出前に 0. の DLL チェック（`winremap.exe`・`winremap-setup.exe` とも出力が空）、`winget validate`（成功）、公開 URL から落とした `winremap-setup.exe` の SHA256 が manifest と `SHA256SUMS` の両方に一致することを確認した。経路は 1.0.0 と同じ（fork の master `237a387` が上流の祖先であることを `compare` API で確認 → ブランチ `winremap-1.0.1` → Contents API で 3 本 → 読み戻して control copy とバイト単位で一致）。**`winget install --manifest` は実行していない**ので、PR のチェックリストのその項目は空欄で出した。
 >
@@ -219,6 +225,8 @@ Partner Center の製品は登録済みで、**これらの値は変えてはな
    >
    > 1. **通過の連絡を見たら、他の何よりも先に P-9 を回す。** Microsoft Store の「アプリの更新」を切れれば確実だが、**この設定には管理者権限が要る**（2026-08-10、Windows 11 Pro 26200 で、オーナーの権限では切れなかった）。**切れない機械では速さだけが頼りである** — 0.8.0 が測れたのもそれによる。切れる機械なら切り、**P-8 まで終わったら戻すこと**（この設定は Store のすべてのアプリに効く）
    > 2. **更新の前に、設定 → アプリ → スタートアップで自動起動をオンにしておく。** P-9 の通過条件④は「自動起動の設定が保たれる」だが、**既定のオフのままでは「オフがオフのまま」で何も測れない**
+
+> **2026-12-24 準備（v2.0.0）**: Release の公開後に `winremap-2.0.0.msix`（9,568,320 バイト・未署名・`2.0.0.0`）を作った。SHA256 と掲載情報の差分は [v2.0 の差分ノート](./v2.0/notes/20261224_store-listing-2.0.0.md)。**この版は「説明」の 1 文も書き換える**（通信のコードについての文が 2.0 では正しくないため）。**2026-12-24、オーナーが Partner Center へ提出した。認定待ち。** 通過したら、まず P-9（1.0.1 → 2.0.0 の更新）を見る。
 
 > **2026-09-14 実施（v1.0.1）**: Release を公開したあと（05:46:46 UTC）、**`v1.0.1` を git worktree へ取り出してそこで** `build.ps1 -Pack` を回し、`winremap-1.0.1.msix`（**4,320,420 バイト**・**未署名**・`Identity/@Version` = `1.0.1.0`・Publisher は `CN=38CDEE8D-…`・`PublisherDisplayName` は `SUGANUMA Daiki`・`x64`・`resources.pri` 3,664 バイト・`altform-unplated` × 6）を作り、本体の `packaging\msix\out\` へ複製した。SHA256 は `e3477060…`（全桁は [v1.0.1 の差分ノート](./v1.0.1/notes/20260914_store-listing-1.0.1.md) §2）。`privacy.html` は日英とも 200。**worktree を使ったのは、受け入れで開発者登録した 1.0.1 が本体の `packaging\msix\layout` から動いていたため**で、`build.ps1` はこのフォルダーを作り直すので、本体で回すと登録した版が動かなくなる。掲載情報で書き換えるのは「このバージョンの新機能」の 1 欄だけ。**同日オーナーが Partner Center へ提出。**
 >

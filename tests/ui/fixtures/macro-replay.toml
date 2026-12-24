@@ -1,0 +1,18 @@
+# Config for tests/ui/guest/07-macro-replay.ps1. Not an example for users.
+#
+# The delay is what the check is about: a replay without one goes out in a
+# single call and nothing can get in between. 15 ms is the most the config
+# allows, and twenty digits the most a recording holds: a third of a second in
+# which to press something.
+
+[macro]
+record_start = "S-F10"
+record_play = "F10"
+delay_ms = 15
+
+[[keymap]]
+name = "notepad"
+application = ["notepad.exe"]
+
+[keymap.remap]
+"C-h" = "x"

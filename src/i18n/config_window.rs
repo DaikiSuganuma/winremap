@@ -2,7 +2,7 @@
 //! words (screen design §6), and the address bar's actions.
 
 use super::{Lang, lang};
-use winremap::keymap::{InputPattern, KeyCombo, Mods, key_name, vk_display_name};
+use winremap::keymap::{InputPattern, KeyCombo, Mods, join_steps, key_name, vk_display_name};
 
 /// The status bar's "running since" segment (v0.4 screen design §5).
 pub fn status_started(time: &str) -> String {
@@ -75,11 +75,7 @@ pub fn output_human(combos: &[KeyCombo]) -> String {
     match combos {
         [single] => combo_human(single),
         several => {
-            let steps = several
-                .iter()
-                .map(combo_human)
-                .collect::<Vec<_>>()
-                .join(" → ");
+            let steps = join_steps(several.iter().map(combo_human));
             match lang() {
                 Lang::En => format!("{steps} (macro)"),
                 Lang::Ja => format!("{steps}（マクロ）"),

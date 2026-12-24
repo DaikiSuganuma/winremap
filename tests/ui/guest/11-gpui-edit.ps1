@@ -25,17 +25,8 @@ $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\11-gpui-edit.txt"
 $config = "C:\Test\edit-work.toml"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-$total = [System.Diagnostics.Stopwatch]::StartNew()
-function Say([string]$s) { $lines.Add($s) }
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-28} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
 
@@ -204,12 +195,5 @@ Check "save-keeps-rule" ($after -match '"C-h"\s*=\s*"x"') "the rule nobody touch
 Check "save-keeps-comments" ($after -match 'Not an example for users') "the file's comments survive the save"
 Check "view-shows-saved" (Has "notepad2") "the viewer shows the reloaded config"
 
-Say ""
-Say ("=== wall clock: {0:mm\:ss} ===" -f $total.Elapsed)
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report

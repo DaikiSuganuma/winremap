@@ -13,30 +13,15 @@
 
 $ErrorActionPreference = "Stop"
 
-$out = New-Object System.Collections.Generic.List[string]
-function Say([string]$s) { $out.Add($s) }
-$dumpPath = "C:\Test\uia-dump.txt"
+$outPath = "C:\Test\uia-dump.txt"
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 # Pressing is checked here rather than in the agent-driven scenarios. Through
 # terminator the same two buttons worked about half the time — "Edit" 2 of 6,
 # "Clear" 2 of 4 — while a plain UIA client has yet to miss. A check that
 # fails half the time cannot tell a regression from a bad day, so the agent
 # reads and this asserts.
-$checks = [ordered]@{}
-function Check([string]$name, [bool]$ok, [string]$detail) {
-    $checks[$name] = $ok
-    Say ("CHECK {0,-28} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-
-# Whatever happens, the host gets a file: vmrun does not carry guest stdout
-# back, so a script that dies silently here is indistinguishable from one that
-# never ran at all.
-trap {
-    $out.Add("EXCEPTION: $_")
-    $out.Add($_.ScriptStackTrace)
-    $out | Set-Content $dumpPath -Encoding UTF8
-    exit 1
-}
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Say ("powershell " + $PSVersionTable.PSVersion)
@@ -182,7 +167,7 @@ Say ("winremap running: " + [bool](Get-Process winremap -ErrorAction SilentlyCon
 $icon = Find-ByNameLike $root "*WinRemap*" "Button"
 if (-not $icon) {
     Say "TRAY ICON NOT FOUND"
-    $out | Set-Content $dumpPath -Encoding UTF8
+    Flush
     exit 1
 }
 Say ("tray icon: '" + $icon.Current.Name + "' class=" + $icon.Current.ClassName)
@@ -252,10 +237,4 @@ if ($log) {
         "pressing Clear empties the log, leaving only the line that says so"
 }
 
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-$out | Set-Content $dumpPath -Encoding UTF8
-if ($failed.Count) { exit 1 }
-exit 0
+Complete-Report

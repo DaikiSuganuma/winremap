@@ -21,13 +21,12 @@
 //! of the chosen colour, so a white body takes the colour. A white border is
 //! then drawn around the shape, because the colour alone is darker than the
 //! white it replaced and would be lost on a dark application (see
-//! [`outlined`]).
+//! [`pixels::outlined`]).
 //!
 //! A cursor that comes back empty at this display's scale is read and built
 //! again from a **DPI-unaware** thread, and the reload from the registry
 //! always is: on a scaled display, what a DPI-aware process is handed for the
 //! I-beam has nothing in it at all (see [`Unscaled`], ADR 0076).
-
 //!
 //! Split by what each file touches (ADR 0084): this file owns the session's
 //! cursor table — what is installed, what was there before, and the public

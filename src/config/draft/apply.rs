@@ -64,57 +64,22 @@ fn apply_general(doc: &mut DocumentMut, original: &ConfigDraft, edited: &ConfigD
 /// (ADR 0039), and the three recording keys.
 fn apply_macro(doc: &mut DocumentMut, original: &ConfigDraft, edited: &ConfigDraft) {
     if edited.macro_delay != original.macro_delay {
+        let value = number(&edited.macro_delay);
         if original.uses_legacy_delay_key {
-            // Keep the file's own spelling (ADR 0039).
-            if edited.macro_delay.is_empty() {
-                doc.as_table_mut().remove("macro_delay_ms");
-            } else {
-                set_scalar(
-                    doc.as_table_mut(),
-                    "macro_delay_ms",
-                    number_value(&edited.macro_delay),
-                );
-            }
-        } else if edited.macro_delay.is_empty() {
-            if let Some(section) = doc.get_mut("macro").and_then(Item::as_table_mut) {
-                section.remove("delay_ms");
-            }
+            write_or_remove(doc.as_table_mut(), "macro_delay_ms", value);
         } else {
-            set_scalar(
-                ensure_table(doc, "macro"),
-                "delay_ms",
-                number_value(&edited.macro_delay),
-            );
+            write_in_section(doc, "macro", "delay_ms", value);
         }
     }
 
-    let records = [
-        (
-            "record_start",
-            &original.macro_record.start,
-            &edited.macro_record.start,
-        ),
-        (
-            "record_stop",
-            &original.macro_record.stop,
-            &edited.macro_record.stop,
-        ),
-        (
-            "record_play",
-            &original.macro_record.play,
-            &edited.macro_record.play,
-        ),
-    ];
-    for (key, orig, new) in records {
-        if orig == new {
-            continue;
-        }
-        if new.is_empty() {
-            if let Some(section) = doc.get_mut("macro").and_then(Item::as_table_mut) {
-                section.remove(key);
-            }
-        } else {
-            set_scalar(ensure_table(doc, "macro"), key, Value::from(new.trim()));
+    let (orig, new) = (&original.macro_record, &edited.macro_record);
+    for (key, orig, new) in [
+        ("record_start", &orig.start, &new.start),
+        ("record_stop", &orig.stop, &new.stop),
+        ("record_play", &orig.play, &new.play),
+    ] {
+        if orig != new {
+            write_in_section(doc, "macro", key, text(new));
         }
     }
 }
@@ -123,84 +88,79 @@ fn apply_macro(doc: &mut DocumentMut, original: &ConfigDraft, edited: &ConfigDra
 /// keys. Each key is only touched when its draft value changed, and an
 /// emptied value removes the key rather than writing a blank one.
 fn apply_ime(doc: &mut DocumentMut, original: &ConfigDraft, edited: &ConfigDraft) {
-    let bools = [
-        ("enabled", original.ime.enabled, edited.ime.enabled),
-        (
-            "show_app_name",
-            original.ime.show_app_name,
-            edited.ime.show_app_name,
-        ),
+    const SECTION: &str = "ime_indicator";
+    let (orig, new) = (&original.ime, &edited.ime);
+
+    for (key, orig, new) in [
+        ("enabled", orig.enabled, new.enabled),
+        ("show_app_name", orig.show_app_name, new.show_app_name),
         (
             "change_cursor_color",
-            original.ime.change_cursor_color,
-            edited.ime.change_cursor_color,
+            orig.change_cursor_color,
+            new.change_cursor_color,
         ),
-    ];
-    for (key, orig, new) in bools {
-        if orig == new {
-            continue;
-        }
-        match new {
-            Some(value) => set_scalar(ensure_table(doc, "ime_indicator"), key, Value::from(value)),
-            None => {
-                if let Some(section) = doc.get_mut("ime_indicator").and_then(Item::as_table_mut) {
-                    section.remove(key);
-                }
-            }
+    ] {
+        if orig != new {
+            write_in_section(doc, SECTION, key, new.map(Value::from));
         }
     }
 
-    let numbers = [
-        (
-            "duration_ms",
-            &original.ime.duration_ms,
-            &edited.ime.duration_ms,
-        ),
-        ("size", &original.ime.size, &edited.ime.size),
-        ("opacity", &original.ime.opacity, &edited.ime.opacity),
-    ];
-    for (key, orig, new) in numbers {
-        if orig == new {
-            continue;
-        }
-        if new.is_empty() {
-            if let Some(section) = doc.get_mut("ime_indicator").and_then(Item::as_table_mut) {
-                section.remove(key);
-            }
-        } else {
-            set_scalar(ensure_table(doc, "ime_indicator"), key, number_value(new));
+    for (key, orig, new) in [
+        ("duration_ms", &orig.duration_ms, &new.duration_ms),
+        ("size", &orig.size, &new.size),
+        ("opacity", &orig.opacity, &new.opacity),
+    ] {
+        if orig != new {
+            write_in_section(doc, SECTION, key, number(new));
         }
     }
 
-    if edited.ime.cursor_color != original.ime.cursor_color {
-        let new = edited.ime.cursor_color.trim();
-        if new.is_empty() {
-            if let Some(section) = doc.get_mut("ime_indicator").and_then(Item::as_table_mut) {
-                section.remove("cursor_color");
-            }
-        } else {
-            set_scalar(
-                ensure_table(doc, "ime_indicator"),
-                "cursor_color",
-                Value::from(new),
-            );
-        }
+    if orig.cursor_color != new.cursor_color {
+        write_in_section(doc, SECTION, "cursor_color", text(new.cursor_color.trim()));
     }
 
-    if edited.ime.trigger_keys != original.ime.trigger_keys {
-        let list = comma_list(&edited.ime.trigger_keys);
+    if orig.trigger_keys != new.trigger_keys {
+        let list = comma_list(&new.trigger_keys);
         if list.is_empty() {
-            if let Some(section) = doc.get_mut("ime_indicator").and_then(Item::as_table_mut) {
-                section.remove("trigger_keys");
-            }
+            write_in_section(doc, SECTION, "trigger_keys", None);
         } else {
             rewrite_string_array(
-                ensure_table(doc, "ime_indicator"),
+                ensure_table(doc, SECTION),
                 "trigger_keys",
-                &comma_list(&original.ime.trigger_keys),
+                &comma_list(&orig.trigger_keys),
                 &list,
             );
         }
+    }
+}
+
+/// What an edit box holds, as the value to write; `None` when it was emptied,
+/// which means the key goes.
+fn text(entered: &str) -> Option<Value> {
+    (!entered.is_empty()).then(|| Value::from(entered.trim()))
+}
+
+fn number(entered: &str) -> Option<Value> {
+    (!entered.is_empty()).then(|| number_value(entered))
+}
+
+fn write_or_remove(table: &mut Table, key: &str, value: Option<Value>) {
+    match value {
+        Some(value) => set_scalar(table, key, value),
+        None => {
+            table.remove(key);
+        }
+    }
+}
+
+/// The same for a key in a `[section]`, which is created for a value but not
+/// for a removal.
+fn write_in_section(doc: &mut DocumentMut, section: &str, key: &str, value: Option<Value>) {
+    if value.is_some() {
+        ensure_table(doc, section);
+    }
+    if let Some(table) = doc.get_mut(section).and_then(Item::as_table_mut) {
+        write_or_remove(table, key, value);
     }
 }
 
@@ -231,11 +191,9 @@ fn apply_keymaps(doc: &mut DocumentMut, original: &ConfigDraft, edited: &ConfigD
 
 pub(super) fn apply_keymap_fields(table: &mut Table, original: &KeymapDraft, edited: &KeymapDraft) {
     if edited.name != original.name {
-        if edited.name.is_empty() {
-            table.remove("name");
-        } else {
-            set_scalar(table, "name", Value::from(edited.name.clone()));
-        }
+        // Not `text`: a name is written exactly as typed, spaces included.
+        let name = (!edited.name.is_empty()).then(|| Value::from(edited.name.clone()));
+        write_or_remove(table, "name", name);
     }
     rewrite_string_array(
         table,

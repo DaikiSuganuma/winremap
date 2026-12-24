@@ -43,7 +43,7 @@ WinRemap の開発作業（実装・レビュー・ドキュメント作成）�
 3. コミットは Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:` / `ci:`）。1 コミット 1 関心事
 4. ブランチは `develop` から切り、`feature/*` / `fix/*` / `refactor/*`（振る舞いを変えない整理） / `docs/*` / `chore/*` と命名する。**マージは必ず `--no-ff`**（fast-forward するとトピックブランチが存在した情報が履歴から消える）。マージコミットのメッセージにはそのブランチが何をしたのかを書く。マージ済みブランチはローカル・リモートとも削除する。`main` へ入れてよいのは `release/*` と `hotfix/*`、およびリリースの合間のドキュメント・サイト修正を運ぶ `develop`（`src/` と `Cargo.toml` を含めない。`docs/04_git-branching.md` §2.5.1）。詳細は `docs/04_git-branching.md`
 5. `cargo fmt` と `cargo clippy -- -D warnings` を通らないコードをコミットしない
-6. `keymap.rs` / `config.rs` の変更にはテストを伴わせる（フック層はテスト免除）
+6. `keymap/`・`config/`・`engine/` の変更にはテストを伴わせる（フック層はテスト免除）
 7. 公開ドキュメント（README 等）は英語が正、`README.ja.md` を追随させる。コード内コメントは英語で、「何を」ではなく「なぜ」を書く。非自明な分岐・フォールバック・回避策には意図を一言添え、TODO/FIXME には理由を添える（詳細は `docs/02_rust-guidelines.md` §6）
 8. ドキュメント（`docs/` 配下・ADR 含む）を新規作成・大幅改訂したら、冒頭にメタ情報（作成日、作成に使用した AI モデル）を記載する。規約類で公式資料を根拠にした場合は参照 URL を記載する。一般的でない略語（ADR、MVP 等）は各ドキュメントの初出時にフルスペル（必要なら簡単な説明）を併記する
 9. ヘルプサイトは `site-src/` を編集し、`site-src/build.ps1` で `site/` を生成してコミットする（ADR 0066）。**`site/` は生成物なので直接編集しない** — 次のビルドで消える。CI が `build.ps1 -Check` で両者の一致を見ている

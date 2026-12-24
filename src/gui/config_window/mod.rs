@@ -17,12 +17,16 @@
 //! come from a second, formatting-preserving read of the file
 //! (`config::comments`), refreshed whenever the table is swapped.
 //!
+//! * `edit_state` — the draft, what the edit buttons do to it, and saving
+//! * `fields` — which value of the draft a control edits
 //! * `files` — the config folder's `*.toml`s, their change marks, and what
 //!   the address bar's entries do
 //! * `labels` — what a keymap is called in the tree and the breadcrumb
 //! * `rows` — what the read-only tables say
 //! * `notation` — the live reading under a key-notation box
 
+pub(in crate::gui) mod edit_state;
+pub(in crate::gui) mod fields;
 pub(in crate::gui) mod files;
 pub(in crate::gui) mod labels;
 pub(in crate::gui) mod notation;
@@ -30,12 +34,12 @@ pub(in crate::gui) mod rows;
 
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use crate::i18n;
+use edit_state::{EditState, Notice};
 use files::FileList;
 use winremap::config::comments::ConfigComments;
-use winremap::config::draft::{self, ConfigDraft};
+use winremap::config::draft;
 use winremap::keymap::RemapTable;
 
 /// Which entry the left list has selected.
@@ -59,51 +63,6 @@ pub(in crate::gui) struct ConfigWindow {
     /// `Some` = edit mode (ADR 0049). The window shows the draft, never the
     /// live table, until Save or Revert ends it.
     pub(in crate::gui) edit: Option<EditState>,
-}
-
-/// Everything edit mode holds: the draft being edited, the pristine copy the
-/// save diffs against (ADR 0036 — untouched lines must stay untouched), and
-/// the file identity for the external-change check.
-pub(in crate::gui) struct EditState {
-    original: ConfigDraft,
-    pub(in crate::gui) draft: ConfigDraft,
-    stamp: Option<draft::FileStamp>,
-    /// Validation results of the last failed save attempt (screen design
-    /// §6.4).
-    pub(in crate::gui) issues: Vec<winremap::config::Issue>,
-    pub(in crate::gui) issue_cursor: usize,
-    pub(in crate::gui) notice: Option<Notice>,
-    /// A running foreground capture (B4): which keymap asked, and when the
-    /// countdown fires.
-    pub(in crate::gui) capture: Option<Capture>,
-}
-
-pub(in crate::gui) struct Capture {
-    pub(in crate::gui) keymap: usize,
-    /// Which of the keymap's two lists the captured exe lands on — both carry
-    /// the button, and only the one that was pressed may count down.
-    pub(in crate::gui) target: CaptureTarget,
-    pub(in crate::gui) deadline: Instant,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(in crate::gui) enum CaptureTarget {
-    Apps,
-    Exclude,
-}
-
-/// The grace the capture gives for bringing the target app to the front —
-/// pressing the button makes the settings window the foreground app, which
-/// is exactly the wrong answer (screen design §6.3).
-pub(in crate::gui) const CAPTURE_DELAY: Duration = Duration::from_secs(3);
-
-/// What the footer band is currently asking or reporting (screen design
-/// §6.4/§7). One at a time: each replaces the last.
-#[derive(Clone)]
-pub(in crate::gui) enum Notice {
-    ExternalChange,
-    SaveFailed(String),
-    ConfirmClose,
 }
 
 /// What a header or footer button asks for. A value rather than a method per
@@ -146,15 +105,7 @@ impl ConfigWindow {
         match draft::read(path) {
             Ok((parsed, stamp)) => {
                 super::log::action(i18n::t().config_edit);
-                self.edit = Some(EditState {
-                    original: parsed.clone(),
-                    draft: parsed,
-                    stamp: Some(stamp),
-                    issues: Vec::new(),
-                    issue_cursor: 0,
-                    notice: None,
-                    capture: None,
-                });
+                self.edit = Some(EditState::new(parsed, stamp));
             }
             Err(error) => super::set_status(&i18n::edit_cannot_start(&error.to_string())),
         }
@@ -165,52 +116,13 @@ impl ConfigWindow {
         self.edit = None;
     }
 
-    /// The save transaction (design doc §4): stamp check, re-read, apply the
-    /// draft's diff, validate with the same parser the CLI and tray use,
-    /// write atomically, reload. Any failure keeps edit mode — the draft is
-    /// never the casualty.
+    /// Saves ([`EditState::write`]) and has the result loaded. Any failure
+    /// keeps edit mode — the draft is never the casualty.
     fn save(&mut self, path: &Path, force: bool) {
         let Some(edit) = self.edit.as_mut() else {
             return;
         };
-        edit.issues.clear();
-        edit.issue_cursor = 0;
-        edit.notice = None;
-        if !force
-            && let (Some(opened), Ok(now)) = (edit.stamp, draft::stamp(path))
-            && opened != now
-        {
-            // Never silently overwrite an outside edit (design doc §6.2).
-            edit.notice = Some(Notice::ExternalChange);
-            return;
-        }
-        let source = match std::fs::read_to_string(path) {
-            Ok(source) => source,
-            Err(error) => {
-                edit.notice = Some(Notice::SaveFailed(error.to_string()));
-                return;
-            }
-        };
-        let text = match draft::apply(&source, &edit.original, &edit.draft) {
-            Ok(text) => text,
-            Err(error) => {
-                edit.notice = Some(Notice::SaveFailed(error.to_string()));
-                return;
-            }
-        };
-        match winremap::config::parse_str(&text, &crate::layout::current()) {
-            Ok(_) => {}
-            Err(winremap::config::ConfigError::Invalid(issues)) => {
-                edit.issues = issues;
-                return;
-            }
-            Err(other) => {
-                edit.notice = Some(Notice::SaveFailed(other.to_string()));
-                return;
-            }
-        }
-        if let Err(error) = draft::write_atomic(path, &text) {
-            edit.notice = Some(Notice::SaveFailed(error.to_string()));
+        if !edit.write(path, force, &crate::layout::current()) {
             return;
         }
         super::log::action(i18n::t().config_save);
@@ -225,7 +137,7 @@ impl ConfigWindow {
     /// clean one is discarded silently.
     pub(in crate::gui) fn intercept_close(&mut self) -> bool {
         match self.edit.as_mut() {
-            Some(edit) if edit.draft != edit.original => {
+            Some(edit) if edit.is_dirty() => {
                 edit.notice = Some(Notice::ConfirmClose);
                 true
             }
@@ -234,12 +146,6 @@ impl ConfigWindow {
                 false
             }
         }
-    }
-
-    /// Whether the detail pane is currently showing a keymap: an index a
-    /// reload left dangling shows General instead.
-    pub(in crate::gui) fn shows_rules(&self, table: &RemapTable) -> bool {
-        matches!(self.selection, Selection::Keymap(index) if table.keymaps.get(index).is_some())
     }
 
     pub(in crate::gui) fn sync_comments(&mut self, table: Option<&Arc<RemapTable>>, path: &Path) {
@@ -251,3 +157,6 @@ impl ConfigWindow {
         self.comments = winremap::config::comments::read(path, &crate::layout::current());
     }
 }
+
+#[cfg(test)]
+mod tests;

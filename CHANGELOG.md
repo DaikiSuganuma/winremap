@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-24
+
+### Fixed
+
+- **Pressing Ctrl, Alt, Shift or Win while a recorded macro replays no longer
+  changes what it types** (ADR 0099). With `[macro] delay_ms` set, the commands
+  still to come used to combine with the key you pressed, so a recorded letter
+  could arrive as a shortcut such as Select All. Letting go of a modifier
+  during a replay could also leave it stuck down afterwards.
+- **"Capture the foreground app" puts the app on the keymap that asked for
+  it.** Moving or deleting a keymap during the three-second countdown could put
+  the name on another keymap; deleting the one that asked now ends the
+  countdown.
+- **Symbol keys are spelled the same way everywhere.** An output, the recording
+  keys, the recorded macro and the recording banner showed `C-Oem1` where the
+  input beside them said `C-;`. The config file is unchanged; both spellings
+  still work in it.
+- A config file that gets both the macro delay and the recording keys wrong is
+  told about both at once.
+- `--help` recommends the same `--macro-delay` values as the README.
+- The macro recorder and the IME indicator can be started again by a reload if
+  their thread ended the moment it started.
+
 ## [2.0.0] - 2026-12-23
 
 The settings window and the log window are rewritten on a different GUI

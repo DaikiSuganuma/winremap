@@ -18,19 +18,8 @@ $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\regression-checks.txt"
 
-$lines = New-Object System.Collections.Generic.List[string]
-$checks = [ordered]@{}
-function Say([string]$s) { $lines.Add($s) }
-# $Ok is deliberately untyped: `-match` against an array returns the matching
-# elements, not a boolean, and a [bool] parameter throws mid-run - losing every
-# check after it. Anything truthy counts as a pass, an empty result does not.
-function Check([string]$name, $Ok, [string]$detail) {
-    $ok = if ($Ok -is [bool]) { $Ok } else { @($Ok | Where-Object { $_ }).Count -gt 0 }
-    $checks[$name] = $ok
-    Say ("CHECK {0,-30} {1}  {2}" -f $name, $(if ($ok) { "pass" } else { "FAIL" }), $detail)
-}
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 # Finding windows, the tray icon and the menu is the same job in every guest
 # script, so it lives in one file (they are dot-sourced, so Say is in scope).
@@ -144,7 +133,7 @@ Start-App "C:\Test\minimal.toml" | Out-Null
 Open-Log | Out-Null
 $logOnly = (Count-WindowsLike "*log*") -eq 1 -and (Count-WindowsLike "*settings*") -eq 0
 Check "log-only-keeps-settings-closed" $logOnly `
-    "the settings viewport is never created (v0.2 B0-8, B0-12)"
+    "the settings window is never created (v0.2 B0-8, B0-12)"
 
 # =========================================================================
 # 4. a config with several keymaps, macros and a [macro] section
@@ -192,9 +181,4 @@ Check "japanese-ui-switches" ($nonLatin.Count -gt 0 -and ($jaNames -notcontains 
     "--lang ja replaces the English labels (v0.3 M-82)"
 
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$failed = @($checks.Keys | Where-Object { -not $checks[$_] })
-Say ""
-Say ("RESULT: {0} of {1} checks passed" -f ($checks.Count - $failed.Count), $checks.Count)
-if ($failed.Count) { Say ("FAILED: " + ($failed -join ', ')) }
-Flush
-exit $(if ($failed.Count) { 1 } else { 0 })
+Complete-Report
