@@ -126,7 +126,7 @@ winget / scoop のマニフェストは公式 Releases の資産（URL と SHA25
 
 > 初回提出のみ審査に時間がかかる。README / ヘルプサイトの「パッケージマネージャーから入れる」記述は、マニフェストがマージされて初めて実際に解決するようになる。
 
-> **2026-12-24 マージ（v2.0.0）**: PR #515699 は 2026-12-23 23:20 UTC にマージされた（`Validation-Completed`・`Moderator-Approved`。検証の 10 段階はすべて成功）。マージされた manifest の URL と SHA256 は、Release の `winremap-setup.exe` と一致する。マージから約 1 時間の時点では、`winget source update` のあとも `winget show --versions` の先頭は 1.0.1 で、**カタログへの反映待ち**。PR から届いた通知のメールは自動の検証と承認の知らせで、対応は要らない。
+> **2026-12-24 マージ（v2.0.0）**: PR #515699 は 2026-12-23 23:20 UTC にマージされた（`Validation-Completed`・`Moderator-Approved`。検証の 10 段階はすべて成功）。マージされた manifest の URL と SHA256 は、Release の `winremap-setup.exe` と一致する。マージから約 1 時間の時点では、`winget source update` のあとも `winget show --versions` の先頭は 1.0.1 で、反映待ちだった。**同日 11 時台（マージから約 3 時間後）には 2.0.0 が出るようになった**。PR から届いた通知のメールは自動の検証と承認の知らせで、対応は要らない。
 
 > **2026-12-24 実施（v2.0.0）**: [PR #515699](https://github.com/microsoft/winget-pkgs/pull/515699) を出した。1.0.1 との差は同じ 7 行で、経路も同じ（fork のブランチ `winremap-2.0.0` へ Contents API で 3 本、読み戻して一致）。DLL チェック（両方の exe とも空）、`winget validate`（成功）、公開 URL から落とした `winremap-setup.exe` の SHA256 の一致を確認した。`winget install --manifest` は実行していない。**マージ待ち。**
 
