@@ -9,7 +9,7 @@
 //! * the thread builds its resource (a window) first, and a failure there
 //!   ends the thread before it is announced — the caller sees it through
 //!   `report` and the id stays 0;
-//! * once the resource exists the thread id is published, which is what the
+//! * once the resource and the message queue exist the thread id is published, which is what the
 //!   hook reads (wait-free) to decide whether there is anyone to post to;
 //! * the body runs under `catch_unwind`, so a panic stays inside the feature
 //!   and the hook keeps running (design doc §5, failure isolation);
@@ -78,6 +78,9 @@ impl Worker {
                         return; // ready is dropped unsent; `start` sees the Err
                     }
                 };
+                // Before the id is out: from then on anyone may post, and a
+                // quit lost here would leave `stop` joining forever.
+                thread_msg::ensure_message_queue();
                 // Announced from here, not by the caller: the same thread
                 // takes it down again below, so a body that ends at once
                 // cannot leave its id behind.
@@ -167,6 +170,25 @@ mod tests {
             ignore,
         );
         assert!(worker.is_running());
+        worker.stop();
+        assert!(!worker.is_running());
+    }
+
+    /// The thread is announced, but has not reached its loop yet. A quit
+    /// posted now has to be waiting for it there: lost, it leaves `stop`
+    /// joining a thread nobody will ever end.
+    #[test]
+    fn a_stop_that_comes_before_the_loop_is_not_lost() {
+        let worker = worker();
+        worker.start(
+            "slow-to-pump",
+            || Ok::<_, String>(()),
+            |_| {
+                std::thread::sleep(Duration::from_millis(100));
+                while thread_msg::next_thread_message().is_some() {}
+            },
+            ignore,
+        );
         worker.stop();
         assert!(!worker.is_running());
     }
