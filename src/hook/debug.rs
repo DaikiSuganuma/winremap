@@ -92,11 +92,11 @@ fn describe(event: &DebugEvent) -> (Kind, &'static str, String) {
         ),
         DebugAction::Macro { elements, len } => {
             // Joined here, outside the hook, where allocation is fine.
-            let steps = elements[..usize::from(len)]
-                .iter()
-                .map(crate::keyname::combo)
-                .collect::<Vec<_>>()
-                .join(" → ");
+            let steps = winremap::keymap::join_steps(
+                elements[..usize::from(len)]
+                    .iter()
+                    .map(crate::keyname::combo),
+            );
             (
                 Kind::Decision,
                 texts.log_tag_decision,

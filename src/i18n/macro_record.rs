@@ -1,7 +1,7 @@
 //! Macro recording: the log lines and the banner texts (ADR 0043).
 
 use super::{Lang, lang};
-use winremap::keymap::KeyCombo;
+use winremap::keymap::{KeyCombo, sequence_notation};
 
 // ---- macro recording (ADR 0043) -------------------------------------------
 
@@ -63,11 +63,7 @@ pub fn macro_record_ignored() -> String {
 }
 
 pub fn macro_record_replaying(commands: &[KeyCombo]) -> String {
-    let steps = commands
-        .iter()
-        .map(|combo| combo.to_string())
-        .collect::<Vec<_>>()
-        .join(" → ");
+    let steps = sequence_notation(commands, &crate::layout::current());
     match lang() {
         Lang::En => format!("replaying the recorded macro ({}): {steps}", commands.len()),
         Lang::Ja => format!(
@@ -121,11 +117,7 @@ pub fn macro_record_banner_limit(limit: usize) -> String {
 /// Banner line during replay: the commands themselves, joined the way the
 /// settings window joins a macro's chords.
 pub fn macro_record_banner_replaying(app: &str, commands: &[KeyCombo]) -> String {
-    let steps = commands
-        .iter()
-        .map(|combo| combo.to_string())
-        .collect::<Vec<_>>()
-        .join(" → ");
+    let steps = sequence_notation(commands, &crate::layout::current());
     match lang() {
         Lang::En => format!("Replaying in {app}:  {steps}"),
         Lang::Ja => format!("{app} で再生中:  {steps}"),

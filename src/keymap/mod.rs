@@ -86,9 +86,10 @@ impl std::fmt::Display for KeyCombo {
 /// A chord as this keyboard's owner would write it: `C-;` rather than
 /// `C-Oem1`.
 ///
-/// Everything the settings window shows and matches on goes through here, so
-/// the rules table, the comment lookup and the file all spell a rule the same
-/// way (ADR 0063).
+/// Everything the settings window shows and matches on goes through here, and
+/// so do the recording banner and the log's line about a replay: the rules
+/// table, the comment lookup and the file all spell a rule the same way
+/// (ADR 0063).
 #[must_use]
 pub fn combo_notation(combo: &KeyCombo, layout: &Layout) -> String {
     format!(
@@ -96,6 +97,19 @@ pub fn combo_notation(combo: &KeyCombo, layout: &Layout) -> String {
         modifier_prefixes(combo.mods),
         parse::key_name(combo.vk, layout).unwrap_or_else(|| parse::vk_display_name(combo.vk))
     )
+}
+
+/// A macro as one line, each step spelled by [`combo_notation`]. The arrows say
+/// "then", where the commas the file uses only said "and".
+#[must_use]
+pub fn sequence_notation(combos: &[KeyCombo], layout: &Layout) -> String {
+    join_steps(combos.iter().map(|combo| combo_notation(combo, layout)))
+}
+
+/// Steps already in words, joined the way every macro in the application reads.
+#[must_use]
+pub fn join_steps(steps: impl Iterator<Item = String>) -> String {
+    steps.collect::<Vec<_>>().join(" → ")
 }
 
 /// The `C-A-S-W-` prefixes a modifier set is written with, in the order the
