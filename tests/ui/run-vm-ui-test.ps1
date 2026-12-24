@@ -217,6 +217,8 @@ function Copy-Payload {
     # 00-regression needs (v0.2 B1-3 named it suganuma.toml, since renamed).
     $payload += (Join-Path $repoRoot "examples\minimal.toml")
     $payload += (Join-Path $repoRoot "examples\personal-ja.toml")
+    # The acceptance checklists' own config, for 95-log-capture.
+    $payload += (Join-Path $repoRoot "tests\acceptance\manual-minimum.toml")
     $payload += @(Get-ChildItem (Join-Path $PSScriptRoot "fixtures\*.toml") | ForEach-Object { $_.FullName })
     $payload += @(Get-ChildItem (Join-Path $PSScriptRoot "guest\*.ps1") | ForEach-Object { $_.FullName })
     foreach ($local in $payload) {
@@ -332,6 +334,8 @@ $checks = [ordered]@{
     # Edit mode end to end: typing, the live readings, save, revert, the
     # footer's questions, the foreground capture, a slider.
     "11-gpui-edit" = @{ Script = "11-gpui-edit.ps1"; Result = "11-gpui-edit.txt"; NeedsTray = $true }
+    # A save that changes nothing gives back the same bytes (R-2).
+    "12-config-roundtrip" = @{ Script = "12-config-roundtrip.ps1"; Result = "12-config-roundtrip.txt"; NeedsTray = $true }
     # Not a check: four photographs of the settings window. Whether a window reads well is
     # something no assertion covers. Run it by name.
     "91-settings-shots" = @{ Script = "settings-shots.ps1"; Result = "91-settings-shots.txt"; NeedsTray = $true
@@ -360,6 +364,12 @@ $checks = [ordered]@{
     "94-overlay-shots" = @{ Script = "overlay-shots.ps1"; Result = "94-overlay-shots.txt"; NeedsTray = $true; NeedsInject = $true
         Diagnostic = $true
         Files      = @("overlay-ime-on.png", "overlay-recording.png", "symbols-general.png", "symbols-keymap.png")
+    }
+    # Not a check: the --debug log of a fixed sequence, for comparing the lines
+    # of two releases (R-1). Run it by name, with -ExePath for the older one.
+    "95-log-capture" = @{ Script = "log-capture.ps1"; Result = "95-log-capture.txt"; NeedsTray = $false; NeedsInject = $true
+        Diagnostic = $true
+        Files      = @("log-capture.log")
     }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under
