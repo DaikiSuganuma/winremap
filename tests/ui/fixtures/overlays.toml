@@ -1,0 +1,21 @@
+# Config for tests/ui/guest/overlay-shots.ps1. Not an example for users.
+#
+# The panel stays up long enough to be photographed, and the symbol keys are
+# in every place that shows one, so the pictures also say how each spells it.
+
+[macro]
+record_start = "S-F10"
+record_play = "C-OemMinus"
+
+[ime_indicator]
+enabled = true
+duration_ms = 5000
+show_app_name = true
+
+[[keymap]]
+name = "symbols"
+application = ["notepad.exe"]
+
+[keymap.remap]
+"C-Oem1" = "S-Oem1"
+"C-OemPeriod" = ["C-Oem1", "S-OemMinus"]
