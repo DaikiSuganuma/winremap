@@ -6,8 +6,8 @@
 # This covers the half they cannot: the hook, SendInput and GetAsyncKeyState
 # agreeing with each other about a real application.
 #
-# Needs the test-inject build and --accept-injected (ADR 0053). It does not
-# replace X-1 on a real keyboard (ADR 0069): these keys are injected.
+# The keys are pressed on the virtual machine's keyboard by the host, so this
+# is X-1 against the build that ships (ADR 0100).
 #
 # ASCII only on purpose. PowerShell 5.1 reads a BOM-less UTF-8 script as CP932,
 # so a Japanese literal here would arrive mangled.
@@ -22,21 +22,17 @@ $outPath = "C:\Test\07-macro-replay.txt"
 trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
+. "$PSScriptRoot\host-keys.ps1"
 
-# Down and up separately, with no pause of their own: the moment is the point.
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public class Kb {
-  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, IntPtr e);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
-  public static void Down(byte vk) { keybd_event(vk, 0, 0, IntPtr.Zero); }
-  public static void Up(byte vk) { keybd_event(vk, 0, 2, IntPtr.Zero); }
   public static bool IsDown(int vk) { return GetAsyncKeyState(vk) < 0; }
 }
 '@
 
-$SHIFT = 0xA0; $CTRL = 0xA2; $F10 = 0x79
 $DIGITS = "12345678901234567890"
 
 function Get-PadText {
@@ -53,8 +49,7 @@ function Get-PadText {
 }
 
 function Clear-Pad {
-    [Nat]::Chord(0x11, 0x41)   # Ctrl+A
-    [Nat]::Key(0x2E)           # Delete
+    Send-HostKeys "+LCtrl 40 a 40 -LCtrl 100 Delete"
     Start-Sleep -Milliseconds 500
 }
 
@@ -65,18 +60,16 @@ function Get-ModifiersDown {
     return ($down -join " ")
 }
 
-# Replays into an empty document, running $During some 80 ms in, and returns the
-# text once the replay has had time to finish.
-function Get-Replayed([scriptblock]$During) {
+# Replays into an empty document, pressing $During some 80 ms in, and returns
+# the text once the replay has had time to finish.
+function Get-Replayed([string]$During) {
     Clear-Pad
-    [Kb]::Down($F10); Start-Sleep -Milliseconds 40; [Kb]::Up($F10)
-    Start-Sleep -Milliseconds 40
-    & $During
+    Send-HostKeys "+F10 40 -F10 40 $During"
     Start-Sleep -Milliseconds 1500
     return Get-PadText
 }
 
-Start-App "C:\Test\macro-replay.toml" "en" @('--accept-injected') | Out-Null
+Start-App "C:\Test\macro-replay.toml" "en" | Out-Null
 # A config with a mistake in it leaves a dialog and no remapper.
 Check "winremap-running" ([bool](Get-Process winremap -ErrorAction SilentlyContinue) -and -not (Get-AppWindows)) "started, and nothing to complain about"
 Start-Process notepad.exe
@@ -87,9 +80,7 @@ Check "notepad-takes-the-keys" ([bool]$pad -and (Focus-Window $pad)) "the keys g
 if (-not $pad) { Complete-Report }
 Start-Sleep -Seconds 1
 
-[Nat]::Chord($SHIFT, $F10)
-foreach ($c in $DIGITS.ToCharArray()) { [Nat]::Key([byte][int]$c) }
-[Nat]::Chord($SHIFT, $F10)
+Send-HostKeys ("+LShift 40 F10 40 -LShift 250 " + ($DIGITS.ToCharArray() -join " ") + " 250 +LShift 40 F10 40 -LShift")
 Start-Sleep -Milliseconds 500
 $t = Get-PadText
 Save-Shot "C:\Test\macro-replay.png" $pad
@@ -98,20 +89,20 @@ if ($t -ne $DIGITS) {
     foreach ($e in $pad.FindAll($desc, $any)) { Say ("  " + $e.Current.ControlType.ProgrammaticName + " '" + $e.Current.Name + "'") }
 }
 
-$t = Get-Replayed { }
+$t = Get-Replayed ""
 Check "undisturbed-replay" ($t -eq $DIGITS) "'$t'"
 
-foreach ($m in @(@("ctrl", $CTRL), @("shift", $SHIFT))) {
-    $name = $m[0]; $vk = $m[1]
+foreach ($m in @(@("ctrl", 0xA2, "LCtrl"), @("shift", 0xA0, "LShift"))) {
+    $name = $m[0]; $vk = $m[1]; $key = $m[2]
 
-    $t = Get-Replayed { [Kb]::Down($vk); Start-Sleep -Milliseconds 80; [Kb]::Up($vk) }
+    $t = Get-Replayed "+$key 80 -$key"
     $left = Get-ModifiersDown
     Check "$name-tapped-midway" ($t -eq $DIGITS) "'$t'"
     Check "$name-tapped-is-up-after" (-not $left) "still down: '$left'"
 
-    $t = Get-Replayed { [Kb]::Down($vk) }
+    $t = Get-Replayed "+$key"
     $held = [Kb]::IsDown($vk)
-    [Kb]::Up($vk)
+    Send-HostKeys "-$key"
     Start-Sleep -Milliseconds 300
     $left = Get-ModifiersDown
     Check "$name-held-to-the-end" ($t -eq $DIGITS) "'$t'"
@@ -120,10 +111,7 @@ foreach ($m in @(@("ctrl", $CTRL), @("shift", $SHIFT))) {
 
     # Down before the replay starts, let go in the middle of it.
     Clear-Pad
-    [Kb]::Down($F10); [Kb]::Up($F10)
-    [Kb]::Down($vk)
-    Start-Sleep -Milliseconds 120
-    [Kb]::Up($vk)
+    Send-HostKeys "+F10 -F10 +$key 120 -$key"
     Start-Sleep -Milliseconds 1500
     $t = Get-PadText
     $left = Get-ModifiersDown
@@ -131,13 +119,25 @@ foreach ($m in @(@("ctrl", $CTRL), @("shift", $SHIFT))) {
     Check "$name-let-go-is-up-after" (-not $left) "still down: '$left'"
 }
 
+# The same press at a dozen different moments. Whether a key is lost depends on
+# where in the hook the press is when the next digit goes out: before v2.1 was
+# finished, one replay in seven came back a digit short.
+$short = @()
+foreach ($round in 0..11) {
+    $wait = 10 + 13 * $round
+    $press = if ($round % 2) { "+LCtrl 40 h 40 -LCtrl" } else { "+LCtrl 80 -LCtrl" }
+    $t = Get-Replayed "$wait $press"
+    if (($t -replace "x", "") -ne $DIGITS) { $short += "'$t' at $wait ms" }
+}
+Check "no-digit-is-lost-at-any-moment" ($short.Count -eq 0) "$($short.Count) of 12 replays came back wrong $($short -join ', ')"
+
 # A remap on top of a replay: its x lands somewhere among the digits, and
 # nothing is deleted or selected.
-$t = Get-Replayed { [Nat]::Chord($CTRL, 0x48) }
+$t = Get-Replayed "+LCtrl 40 h 40 -LCtrl"
 Check "a-remap-midway-keeps-the-digits" (($t -replace "x", "") -eq $DIGITS -and $t -match "x") "'$t'"
 
 Clear-Pad
-foreach ($vk in 0x41, 0x42, 0x43) { [Nat]::Key([byte]$vk) }
+Send-HostKeys "a b c"
 Start-Sleep -Milliseconds 500
 $t = Get-PadText
 Check "typing-afterwards-is-plain" ($t -ceq "abc") "'$t'"
