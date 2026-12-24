@@ -38,6 +38,22 @@ fn the_first_run_config_needs_no_keyboard() {
     config::parse_str(&source, &no_keyboard()).expect("minimal.toml must load with no layout");
 }
 
+/// The UI checks start WinRemap with these in a virtual machine. One that
+/// does not load leaves a dialog instead of a remapper, and the check then
+/// blames whatever it was measuring, minutes later.
+#[test]
+fn the_ui_test_configs_load() {
+    let dir = format!("{}/tests/ui/fixtures", env!("CARGO_MANIFEST_DIR"));
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        // The one that is wrong on purpose.
+        let wrong = path.file_name().is_some_and(|name| name == "broken.toml");
+        let source = std::fs::read_to_string(&path).unwrap();
+        let loaded = config::parse_str(&source, &no_keyboard());
+        assert_eq!(loaded.is_err(), wrong, "{}: {loaded:?}", path.display());
+    }
+}
+
 /// The chord a plain exact rule resolves to, or a panic with context.
 fn chord_target(table: &RemapTable, exe: &str, input: &str) -> KeyCombo {
     match table.resolve(exe, combo(input)) {
