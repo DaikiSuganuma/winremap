@@ -47,12 +47,24 @@ foreach ($vk in 0x41, 0x42, 0x43) { [Nat]::Key([byte]$vk) }   # abc
 [Nat]::Key(0x23)                                             # End
 [Nat]::Key($F10)                                             # replay
 Start-Sleep -Seconds 1
-[Nat]::Chord($CTRL, 0x20)                                    # C-Space
-Start-Sleep -Seconds 1
-[Nat]::Chord($CTRL, 0x20)
-Start-Sleep -Seconds 2
+# C-Space twice, held for longer than the 50 ms after which the indicator's
+# thread writes its own lines: let go at about the same moment, the two swap
+# places from run to run.
+foreach ($i in 1..2) {
+    [Nat]::keybd_event($CTRL, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+    [Nat]::keybd_event(0x20, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+    [Nat]::keybd_event(0x20, 0, 2, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+    [Nat]::keybd_event($CTRL, 0, 2, [IntPtr]::Zero)
+    Start-Sleep -Seconds 1
+}
 
-Get-Process notepad, winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# WinRemap first: closing Notepad while it runs adds a line about whatever
+# comes to the front.
+Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 $lines = @(Get-Content $log -Encoding UTF8)
 Check "log-written" ($lines.Count -gt 20) "$($lines.Count) lines"
