@@ -28,7 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 use crate::i18n;
 use crate::thread_msg;
 use crate::worker::Worker;
-use winremap::keymap::KeyCombo;
+use winremap::keymap::{KeyCombo, combo_notation};
 use winremap::recorder::{MAX_RECORDED_LEN, RecordKeys};
 
 /// Replay the stored macro.
@@ -240,13 +240,15 @@ fn show_recording(banner: &banner::Banner, len: usize) {
     let Some(keys) = keys() else {
         return;
     };
+    // The keyboard's own spelling: the banner says which key to press.
+    let layout = crate::layout::current();
     banner.show(
         &i18n::macro_record_banner_recording(
             len,
             MAX_RECORDED_LEN,
             &foreground_app_name(),
-            &keys.stop.to_string(),
-            &keys.play.to_string(),
+            &combo_notation(&keys.stop, &layout),
+            &combo_notation(&keys.play, &layout),
         ),
         None,
     );

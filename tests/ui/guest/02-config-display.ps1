@@ -105,5 +105,29 @@ foreach ($name in @("notepad.exe", "C-h", "Back")) {
 $absent = WinappFind $after "C-q"
 Check "absent-rule" ($absent.Count -eq 0) "a rule the config does not contain matches $($absent.Count) elements"
 
+# =========================================================================
+# symbol keys: one spelling everywhere (v2.1 plan X5)
+# =========================================================================
+# 0xBD prints "-" on both the US and the JP keyboard; 0xBA does not, so its
+# character is read off the input column and expected again in the output.
+Say ""
+Say "=== symbol keys ==="
+Start-App "C:\Test\overlays.toml" "en" | Out-Null
+Open-Settings | Out-Null
+$w = Get-WindowLike "*ettings*"
+$texts = @(Get-Texts $w)
+foreach ($t in $texts) { Say ("  | " + $t) }
+Check "symbols-play-key" ($texts -ccontains "C--") "the play key is written with the character on it"
+$row = Find-Named $w "symbols"
+if ($row) { Invoke-Element $row | Out-Null }
+Start-Sleep -Seconds 2
+$texts = @(Get-Texts (Get-WindowLike "*ettings*"))
+foreach ($t in $texts) { Say ("  | " + $t) }
+$face = $texts | Where-Object { $_ -match '^C-([^A-Za-z0-9.])$' } | ForEach-Object { $_.Substring(2) } | Select-Object -First 1
+Check "symbols-input" $face "the input column shows 'C-$face'"
+Check "symbols-output" ($texts -ccontains "S-$face") "the output says S-$face"
+Check "symbols-macro" ($texts -ccontains ("C-$face " + [char]0x2192 + " S--")) "and so does the macro"
+Check "symbols-no-alias" (-not ($texts -match "Oem")) "no layout-independent alias on the page"
+
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Complete-Report

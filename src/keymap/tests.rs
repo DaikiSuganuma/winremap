@@ -462,6 +462,20 @@ fn key_names_prefer_the_engraved_character() {
     assert_eq!(key_name(0xDF, &us).as_deref(), Some("Oem8"));
 }
 
+/// A macro spells its symbol keys the way a single chord does, and both parse
+/// back: one row of the settings window read `C-;` on the left and `S-Oem1`
+/// on the right (v2.1 plan X5).
+#[test]
+fn a_macro_spells_its_symbol_keys_like_a_chord() {
+    let steps = [combo("C-;"), combo("S--"), combo("a")];
+    assert_eq!(sequence_notation(&steps, &us_101()), "C-; → S-- → a");
+    assert_eq!(sequence_notation(&steps, &jp_106()), "C-: → S-- → a");
+    assert_eq!(
+        sequence_notation(&steps, &Layout::empty()),
+        "C-Oem1 → S-OemMinus → a"
+    );
+}
+
 /// Every symbol key the keyboard has is offered to the settings window with
 /// both spellings, so the reader can see which alias is which key.
 #[test]

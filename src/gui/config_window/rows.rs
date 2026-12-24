@@ -9,7 +9,8 @@ use crate::i18n;
 use winremap::config::comments::ConfigComments;
 use winremap::ime_indicator_settings::IndicatorSettings;
 use winremap::keymap::{
-    KeyCombo, Keymap, Output, RemapTable, combo_notation, key_name, vk_display_name,
+    KeyCombo, Keymap, Layout, Output, RemapTable, combo_notation, key_name, sequence_notation,
+    vk_display_name,
 };
 
 /// Every rule of one keymap as (input, output) display strings, sorted.
@@ -25,7 +26,7 @@ pub(in crate::gui) fn rule_rows(keymap: &Keymap) -> Vec<(String, String)> {
     let key = |vk: u16| key_name(vk, &layout).unwrap_or_else(|| vk_display_name(vk));
     let mut rules: Vec<(String, String)> = Vec::new();
     for (input, output) in &keymap.exact {
-        rules.push((notation(input), render_output(output)));
+        rules.push((notation(input), render_output(output, &layout)));
     }
     for (input_vk, output_vk) in &keymap.bare {
         rules.push((key(*input_vk), key(*output_vk)));
@@ -34,7 +35,7 @@ pub(in crate::gui) fn rule_rows(keymap: &Keymap) -> Vec<(String, String)> {
         for (second, output) in seconds {
             rules.push((
                 format!("{} {}", notation(first), notation(second)),
-                render_output(output),
+                render_output(output, &layout),
             ));
         }
     }
@@ -93,16 +94,10 @@ pub(in crate::gui) fn macro_note_text(keymap: &Keymap) -> Option<String> {
     Some(i18n::macro_note(delay))
 }
 
-/// A macro is a sequence, so it reads as one: arrows say "then", where the
-/// commas the file uses only said "and".
-fn render_output(output: &Output) -> String {
+fn render_output(output: &Output, layout: &Layout) -> String {
     match output {
-        Output::Chord(combo) => combo.to_string(),
-        Output::Seq(combos) => combos
-            .iter()
-            .map(|combo| combo.to_string())
-            .collect::<Vec<_>>()
-            .join(" → "),
+        Output::Chord(combo) => combo_notation(combo, layout),
+        Output::Seq(combos) => sequence_notation(combos, layout),
     }
 }
 
@@ -135,22 +130,23 @@ pub(in crate::gui) fn macro_rows<'a>(
     // (ADR 0043); listing "(not configured)" three times would be noise for
     // everyone who does not use the feature.
     if let Some(keys) = table.macro_record.as_ref() {
+        let layout = crate::layout::current();
         rows.push((
             texts.config_macro_record_start,
             "record_start",
-            keys.start.to_string(),
+            combo_notation(&keys.start, &layout),
             comments.general("macro.record_start"),
         ));
         rows.push((
             texts.config_macro_record_stop,
             "record_stop",
-            keys.stop.to_string(),
+            combo_notation(&keys.stop, &layout),
             comments.general("macro.record_stop"),
         ));
         rows.push((
             texts.config_macro_record_play,
             "record_play",
-            keys.play.to_string(),
+            combo_notation(&keys.play, &layout),
             comments.general("macro.record_play"),
         ));
     }
@@ -160,11 +156,9 @@ pub(in crate::gui) fn macro_rows<'a>(
 /// The macro held in memory, as one line; "(none)" when there is none.
 pub(in crate::gui) fn recorded_macro_text() -> String {
     match crate::macro_record::recorded() {
-        Some(ref commands) if !commands.is_empty() => commands
-            .iter()
-            .map(|combo| combo.to_string())
-            .collect::<Vec<_>>()
-            .join(" → "),
+        Some(ref commands) if !commands.is_empty() => {
+            sequence_notation(commands, &crate::layout::current())
+        }
         _ => i18n::t().config_none.to_owned(),
     }
 }
@@ -178,10 +172,11 @@ pub(in crate::gui) fn ime_rows<'a>(
     let triggers = if settings.trigger_keys.is_empty() {
         texts.config_none.to_owned()
     } else {
+        let layout = crate::layout::current();
         settings
             .trigger_keys
             .iter()
-            .map(|combo| combo.to_string())
+            .map(|combo| combo_notation(combo, &layout))
             .collect::<Vec<_>>()
             .join(", ")
     };
