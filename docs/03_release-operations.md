@@ -50,6 +50,8 @@ GitHub → リポジトリ → **Settings → Rules → Rulesets → New ruleset
 0. **リリースブランチ**: `git checkout -b release/0.3.0 develop`
 1. **受け入れテスト**: そのバージョンのチェックリストを実施し、結果を記録・コミットする（マージ前にリリースブランチ上で行う）。
 
+   **v2.1 以降、リリースの条件は自動の検査である**（[ADR 0100](./v2.1/decisions/0100-acceptance-without-a-person.md)）。AI が `cargo test` と `tests\ui\run-vm-ui-test.ps1` を全部通し、チェックリストに結果を書く。人の受け入れは条件にせず、日常の運用で気づいたことを報告してもらう（[05 §12](./05_ui-test-automation.md)）。以下の手動の項目についての記述は v2.0 までのもの。
+
    **v0.5 以降は「そのバージョンの 1 枚」だけを見ればよい。** v0.1〜v0.3 の約 200 項目は v0.5 で「自動で通す／手で通す／もう通さない」に仕分けてあり、手で通すものは [v0.5 チェックリスト §4](./v0.5/03_acceptance-checklist.md) の**手動最小集合 H-1〜H-9**（30〜40 分）に集約されている。各バージョンのチェックリストはこれを継承したうえで固有項目を足す形で作る。
 
    - 最新: [v0.8 受け入れチェックリスト](./v0.8/03_acceptance-checklist.md)（C-1〜C-5 ＋ M-1〜M-6 ＋ H-1〜H-10 ＋ MSIX 固有の P-1〜P-9）。**v0.8 以降、手動の項目は Claude Code との対話で進める**（`/acceptance`。[ADR 0069](./v0.8/decisions/0069-interactive-acceptance-harness.md)・[ADR 0070](./v0.8/decisions/0070-agent-led-acceptance.md)）
