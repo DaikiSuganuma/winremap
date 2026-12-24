@@ -6,7 +6,7 @@
 
 use super::{RECORDED_STROKES, Strokes, push_restore, push_tap};
 use crate::keymap::KeyCombo;
-use crate::keymap::sides::SideMods;
+use crate::keymap::sides::{SideMods, sides_to_lift};
 
 /// What a replay needs from the keyboard. A trait so that the tests can press
 /// keys at the worst moments.
@@ -25,11 +25,17 @@ pub trait Keyboard {
 pub fn replay(commands: &[KeyCombo], paced: bool, keyboard: &mut impl Keyboard) {
     let mut strokes = Strokes::<RECORDED_STROKES>::default();
     let mut current = keyboard.visible();
-    for combo in commands {
+    // Modifiers that are down because we pressed them.
+    let mut ours = 0;
+    for (at, combo) in commands.iter().enumerate() {
+        if paced || at == 0 {
+            current = before(*combo, keyboard.visible(), keyboard.held(), ours);
+        }
         current = push_tap(&mut strokes, current, *combo);
         if paced {
             keyboard.send(&strokes);
             strokes.clear();
+            ours = current & !keyboard.held();
             keyboard.pause();
             current = keyboard.visible();
         }
@@ -46,6 +52,17 @@ pub fn replay(commands: &[KeyCombo], paced: bool, keyboard: &mut impl Keyboard) 
         push_restore(&mut strokes, released, 0);
         keyboard.send(&strokes);
     }
+}
+
+/// What to take as down when `combo` is about to go out.
+///
+/// The hook knows of a real key before applications do, and the key lands
+/// ahead of anything sent now. So where the two disagree, a modifier the
+/// command does not want counts as down and is released, and one it wants
+/// counts as up and is pressed; a stroke too many changes nothing.
+fn before(combo: KeyCombo, visible: SideMods, held: SideMods, ours: SideMods) -> SideMods {
+    let unwanted = sides_to_lift(visible | held, combo.mods);
+    unwanted | (visible & (held | ours))
 }
 
 #[cfg(test)]
@@ -67,10 +84,16 @@ mod tests {
         held: SideMods,
         at_pause: Vec<(usize, SideMods)>,
         before_send: Vec<(usize, SideMods)>,
+        /// The next change at a pause is still on its way through the hook
+        /// when the replay looks, and lands before what it sends.
+        lagging: bool,
+        landing: Option<SideMods>,
         pauses: usize,
         sends: usize,
         /// Each key pressed, with the modifiers applications saw under it.
         typed: Vec<(Mods, u16)>,
+        /// Modifier presses sent.
+        presses: usize,
     }
 
     impl Desk {
@@ -83,8 +106,13 @@ mod tests {
         }
 
         fn hand(&mut self, now: SideMods) {
-            self.visible = (self.visible & !(self.held & !now)) | (now & !self.held);
+            let after = (self.visible & !(self.held & !now)) | (now & !self.held);
             self.held = now;
+            if self.lagging {
+                self.landing = Some(after);
+            } else {
+                self.visible = after;
+            }
         }
     }
 
@@ -105,6 +133,9 @@ mod tests {
         }
 
         fn send<const N: usize>(&mut self, strokes: &Strokes<N>) {
+            if let Some(after) = self.landing.take() {
+                self.visible = after;
+            }
             if let Some(now) = due(&self.before_send, self.sends) {
                 self.hand(now);
             }
@@ -112,7 +143,10 @@ mod tests {
             for stroke in strokes.as_slice() {
                 match side_bit(stroke.vk) {
                     Some(bit) if stroke.up => self.visible &= !bit,
-                    Some(bit) => self.visible |= bit,
+                    Some(bit) => {
+                        self.visible |= bit;
+                        self.presses += 1;
+                    }
                     None if stroke.vk == A && !stroke.up => {
                         self.typed
                             .push((side_mods_to_mods(self.visible), stroke.vk));
@@ -155,6 +189,36 @@ mod tests {
             };
             check(desk, &PLAIN, true);
         }
+    }
+
+    /// A digit in eight went missing when Ctrl was tapped during a replay:
+    /// the hook knew of the key, `GetAsyncKeyState` did not yet.
+    #[test]
+    fn a_modifier_still_in_the_hook_is_allowed_for() {
+        for pressed in [LCTRL, LSHIFT, LALT] {
+            let desk = Desk {
+                at_pause: vec![(0, pressed)],
+                lagging: true,
+                ..Desk::default()
+            };
+            check(desk, &PLAIN, true);
+        }
+        // The other way round: the macro wants the Ctrl that is going up.
+        let desk = Desk {
+            at_pause: vec![(0, 0)],
+            lagging: true,
+            ..Desk::holding(LCTRL)
+        };
+        check(desk, &[Mods::CTRL; 3], true);
+    }
+
+    /// Asking twice must not cost strokes when both answers agree: a chord
+    /// after a chord never touches the Ctrl they share (ADR 0017).
+    #[test]
+    fn a_shared_modifier_is_pressed_once() {
+        let mut desk = Desk::default();
+        replay(&commands(&[Mods::CTRL; 3]), true, &mut desk);
+        assert_eq!(desk.presses, 1);
     }
 
     #[test]
