@@ -21,7 +21,7 @@ use windows::core::BOOL;
 const QUERY_TIMEOUT_MS: u32 = 100;
 
 /// Not exported by the `windows` crate (it only has IMC_SETOPENSTATUS);
-/// value per https://learn.microsoft.com/en-us/windows/win32/intl/wm-ime-control
+/// value per <https://learn.microsoft.com/en-us/windows/win32/intl/wm-ime-control>
 const IMC_GETOPENSTATUS: usize = 0x0005;
 
 /// Descendants of the foreground window inspected per sample. Windows 11

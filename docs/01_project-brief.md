@@ -138,6 +138,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `engine/` | フックの判断 — 修飾キーの論理状態、押下中のキー、2 ストローク、メニューガード、記憶キー、注入イベント。固定長・`Copy` の `Decision` を返す（ADR 0086） |
 | `recorder.rs` | マクロ記憶の状態機械（ADR 0043） |
 | `ime_indicator_settings.rs` | `[ime_indicator]` の設定値 |
+| `strokes/` | 送るキーの列の決定（代わりのキー、修飾キーの一時解除と復元、メニューのマスク）と、記憶したマクロの再生の手順（`replay`。[ADR 0099](v2.1/decisions/0099-replay-asks-the-keyboard.md)・[ADR 0098](v2.1/decisions/0098-strokes-in-the-library.md)） |
 
 **バイナリ（Win32 と UI）**
 
@@ -147,7 +148,7 @@ xremap と同じく「**本体は汎用のアプリ別キーリマッパー、Em
 | `cli.rs` | コマンドライン引数の解析（副作用なし） | なし |
 | `live_config.rs` | 設定ファイルを読んで動作中の表と入れ替える。起動と再読み込みの共通の手順（[ADR 0096](v2.1/decisions/0096-one-load-procedure.md)） | なし |
 | `hook/` | コールバック（`mod`）、デバッグ行のリング（`debug`）、記憶イベントのリング（`record`）、単一インスタンス（`instance`）、メッセージループ（`message_loop`） | `mod` / `instance` / `message_loop` |
-| `sender.rs` | `SendInput` のバッチ送出と注入マーカー（ADR 0006） | あり |
+| `sender.rs` | `strokes` が決めた列を `SendInput` で送る。注入マーカー（ADR 0006）とマクロの間隔 | あり |
 | `window.rs` | 前面ウィンドウの exe 名のキャッシュ（`SetWinEventHook`、ADR 0065） | あり |
 | `layout.rs` | キーボード配列の読み取り（`MapVirtualKeyW` / `VkKeyScanW`、ADR 0063） | あり |
 | `keyname.rs` | ログのキー名（ADR 0058） | あり |
@@ -239,20 +240,21 @@ winremap/
 ├── docs/
 │   ├── 01_project-brief.md … 06_icon-assets.md   # アプリ全体の文書（README.md が索引）
 │   ├── decisions-index.md      # ADR の通し索引
-│   └── v0.1/ … v2.0/           # 版ごとの開発計画・受け入れ・decisions/・notes/
+│   └── v0.1/ … v2.1/           # 版ごとの開発計画・受け入れ・decisions/・notes/
 ├── examples/                   # サンプル設定（minimal / emacs / personal-ja）、registry/、道具 2 本（app_icons / msix_assets）
 ├── installer/                  # Inno Setup
 ├── packaging/                  # winget / scoop / msix
 ├── site-src/ → site/           # ヘルプサイトの原稿と、Zola が生成してコミットする成果物（ADR 0066）
 ├── src/
-│   ├── lib.rs                  # ライブラリ crate `winremap`: keymap/ config/ engine/ recorder.rs ime_indicator_settings.rs
-│   ├── main.rs                 # バイナリ: cli.rs hook/ sender.rs window.rs layout.rs keyname.rs clock.rs package.rs
-│   │                           #   notify.rs thread_msg.rs worker.rs wide.rs cursor/ ime_indicator/ macro_record/
+│   ├── lib.rs                  # ライブラリ crate `winremap`: keymap/ config/ engine/ strokes/ recorder.rs ime_indicator_settings.rs
+│   ├── main.rs                 # バイナリ: cli.rs live_config.rs hook/ sender.rs window.rs layout.rs keyname.rs clock.rs package.rs
+│   │                           #   notify.rs thread_msg.rs worker.rs overlay_window.rs wide.rs cursor/ ime_indicator/ macro_record/
 │   │                           #   gui/（描く層は gui/gpui/） i18n/ theme.rs tray.rs
 │   └── <module>/tests.rs       # フォルダ化したモジュールのテスト（guidelines §5）
 └── tests/
     ├── keymap_test.rs          # 公開 API 越しの結合テスト（サンプル設定が常にパースできる）
     ├── invariants.rs           # 不変条件の機械検査（ADR 0083）
+    ├── docs.rs                 # 文書の検査（相対リンク、ADR と索引の一致）
     ├── unsafe-allowlist.txt    # unsafe を書いてよいファイルの正本
     ├── acceptance/             # 受け入れの対話ハーネスと設定（ADR 0069・0070）
     └── ui/                     # VM での UI テスト（05_ui-test-automation.md）

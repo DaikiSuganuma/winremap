@@ -1,6 +1,6 @@
 # ADR 0034: egui の未確定文字表示は下線ありにする（legacy_visuals = false）
 
-- ステータス: accepted
+- ステータス: superseded by [0089](../../v2.0/decisions/0089-gui-framework-gpui.md)（gpui に載せ替えた。下線の設定は egui に固有のもの。2026-12-24 に整理）。元のステータス: accepted
 - 日付: 2026-07-21
 - 作成: Claude Code（AI モデル: claude-opus-4-8）／レビュー・承認: オーナー（2026-07-21）
 

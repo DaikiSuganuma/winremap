@@ -1,11 +1,11 @@
-//! The event streams the sender emits, spelled out key by key.
+//! The streams the sender emits, spelled out key by key.
 //!
 //! Applications sample modifier state while these arrive, so the *order* is
 //! the behaviour: a mask after the Alt release, or a modifier pressed after
 //! its key, would type-check and still open a menu or lose a shortcut.
 
 use super::*;
-use winremap::keymap::Mods;
+use crate::keymap::Mods;
 
 const LSHIFT: u16 = 0xA0;
 const LCTRL: u16 = 0xA2;
@@ -23,24 +23,38 @@ const HELD_RCTRL: SideMods = 1 << 3;
 const HELD_LALT: SideMods = 1 << 4;
 const ALL_HELD: SideMods = 0xFF;
 
+impl<const N: usize> Strokes<N> {
+    /// `v` / `^` for down and up, the key, and whether it is remap output
+    /// rather than compensation.
+    fn stream(&self) -> Vec<(char, u16, bool)> {
+        self.as_slice()
+            .iter()
+            .map(|stroke| {
+                let direction = if stroke.up { '^' } else { 'v' };
+                (direction, stroke.vk, stroke.mark == Mark::Remap)
+            })
+            .collect()
+    }
+}
+
 fn combo(mods: Mods, vk: u16) -> KeyCombo {
     KeyCombo { mods, vk }
 }
 
 fn macro_stream(sequence: &[KeyCombo], held: SideMods) -> Vec<(char, u16, bool)> {
-    let mut batch = Batch::<MACRO_BATCH>::new();
+    let mut strokes = Strokes::<MACRO_STROKES>::default();
     let mut current = held;
     for combo in sequence {
-        current = push_tap(&mut batch, current, *combo);
+        current = push_tap(&mut strokes, current, *combo);
     }
-    push_restore(&mut batch, current, held);
-    batch.stream()
+    push_restore(&mut strokes, current, held);
+    strokes.stream()
 }
 
 #[test]
 fn an_exact_press_lifts_the_modifier_it_does_not_want() {
     // C-h = "Back" with the left Ctrl held.
-    let adjustment = winremap::keymap::sides::exact_adjustment(Mods::NONE, HELD_LCTRL);
+    let adjustment = crate::keymap::sides::exact_adjustment(Mods::NONE, HELD_LCTRL);
     let target = combo(Mods::NONE, BACK);
     assert_eq!(
         exact_down(target, adjustment).stream(),
@@ -54,7 +68,7 @@ fn an_exact_press_lifts_the_modifier_it_does_not_want() {
 
 #[test]
 fn a_modifier_released_meanwhile_is_not_pressed_again() {
-    let adjustment = winremap::keymap::sides::exact_adjustment(Mods::NONE, HELD_LCTRL);
+    let adjustment = crate::keymap::sides::exact_adjustment(Mods::NONE, HELD_LCTRL);
     assert_eq!(
         exact_up(combo(Mods::NONE, BACK), adjustment, 0).stream(),
         [('^', BACK, true)]
@@ -63,7 +77,7 @@ fn a_modifier_released_meanwhile_is_not_pressed_again() {
 
 #[test]
 fn an_exact_press_masks_a_lifted_alt_before_releasing_it() {
-    let adjustment = winremap::keymap::sides::exact_adjustment(Mods::CTRL, HELD_LALT);
+    let adjustment = crate::keymap::sides::exact_adjustment(Mods::CTRL, HELD_LALT);
     let target = combo(Mods::CTRL, LEFT);
     assert_eq!(
         exact_down(target, adjustment).stream(),
@@ -151,10 +165,10 @@ fn a_macro_masks_every_alt_and_win_it_releases() {
     );
 }
 
-/// `Batch::push` drops what does not fit, which would leave a modifier stuck
+/// `Strokes::push` drops what does not fit, which would leave a modifier stuck
 /// down; the sizes have to cover the worst input there is.
 #[test]
-fn the_longest_streams_fit_their_batches() {
+fn the_longest_streams_fit_their_lists() {
     let all = Mods::CTRL.with(Mods::ALT).with(Mods::SHIFT).with(Mods::WIN);
     // Alternating between nothing and everything is the most a transition can
     // be asked for: every side released, then every class pressed.
@@ -162,22 +176,22 @@ fn the_longest_streams_fit_their_batches() {
         .map(|i| combo(if i % 2 == 0 { Mods::NONE } else { all }, BACK))
         .collect();
 
-    let mut config = Batch::<MACRO_BATCH>::new();
+    let mut config = Strokes::<MACRO_STROKES>::default();
     let mut current = ALL_HELD;
     for combo in &worst[..MAX_MACRO_LEN] {
         current = push_tap(&mut config, current, *combo);
     }
     push_restore(&mut config, current, ALL_HELD);
-    assert!(config.len < MACRO_BATCH);
+    assert!(config.len < MACRO_STROKES);
 
-    let mut recorded = Batch::<RECORDED_BATCH>::new();
+    let mut recorded = Strokes::<RECORDED_STROKES>::default();
     let mut current = ALL_HELD;
     for combo in &worst {
         current = push_tap(&mut recorded, current, *combo);
     }
     push_restore(&mut recorded, current, ALL_HELD);
-    assert!(recorded.len < RECORDED_BATCH);
+    assert!(recorded.len < RECORDED_STROKES);
 
-    let adjustment = winremap::keymap::sides::exact_adjustment(Mods::NONE, ALL_HELD);
-    assert!(exact_down(combo(Mods::NONE, BACK), adjustment).len < CHORD_BATCH);
+    let adjustment = crate::keymap::sides::exact_adjustment(Mods::NONE, ALL_HELD);
+    assert!(exact_down(combo(Mods::NONE, BACK), adjustment).len < CHORD_STROKES);
 }

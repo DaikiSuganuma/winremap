@@ -14,8 +14,8 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_UNAWARE, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, KillTimer, MSG, PostThreadMessageW, SetTimer, TranslateMessage,
-    WM_QUIT,
+    DispatchMessageW, GetMessageW, KillTimer, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    SetTimer, TranslateMessage, WM_QUIT,
 };
 
 /// Makes every window the calling thread creates from here on DPI-unaware,
@@ -41,6 +41,16 @@ pub fn pin_thread_dpi_unaware() {
 pub fn current_thread_id() -> u32 {
     // SAFETY: no preconditions.
     unsafe { GetCurrentThreadId() }
+}
+
+/// Gives the calling thread its message queue. Windows makes one only when
+/// the thread first asks for a message or a window, and a post to a thread
+/// without one is lost.
+pub fn ensure_message_queue() {
+    let mut msg = MSG::default();
+    // SAFETY: msg is a live local; PM_NOREMOVE leaves the queue as it was, so
+    // whether a message was waiting does not matter.
+    let _ = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
 }
 
 /// Non-blocking post; failure (queue full, thread gone) is deliberately

@@ -1,4 +1,4 @@
-//! The English [`Texts`](super::Texts).
+//! The English [`Texts`].
 
 use super::Texts;
 

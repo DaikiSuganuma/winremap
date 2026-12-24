@@ -37,17 +37,17 @@
 | [0029](v0.2/decisions/0029-attach-console-and-tray-log-window.md) | 起動時コンソールの廃止と、AttachConsole + トレイ「ログ表示」ウィンドウによるログ出力 | v0.2 | 承認（決定 1 は ADR 0068 が上書き） |
 | [0030](v0.2/decisions/0030-config-gui-framework-egui.md) | 設定 GUI のフレームワークに egui を採用する | v0.2 | superseded by 0089 |
 | [0031](v0.2/decisions/0031-notify-module-unsafe-allowlist.md) | `src/notify.rs` を unsafe 隔離リストに追加する | v0.2 | 承認 |
-| [0032](v0.2/decisions/0032-log-window-hide-instead-of-close.md) | ログウィンドウは閉じずに隠す（winit イベントループの再作成不可への対応） | v0.2 | 承認 |
+| [0032](v0.2/decisions/0032-log-window-hide-instead-of-close.md) | ログウィンドウは閉じずに隠す（winit イベントループの再作成不可への対応） | v0.2 | 一部上書き（0089） |
 | [0033](v0.2/decisions/0033-ime-status-across-input-threads.md) | IME 状態は前面アプリの入力スレッドすべてに問い合わせる | v0.2 | 承認 |
-| [0034](v0.2/decisions/0034-ime-preedit-underline-visuals.md) | egui の未確定文字表示は下線ありにする（legacy_visuals = false） | v0.2 | 承認 |
-| [0035](v0.2/decisions/0035-gui-single-event-loop-multi-viewport.md) | 設定 GUI とログウィンドウを 1 つの eframe アプリの複数ビューポートで動かす | v0.2 | 承認 |
+| [0034](v0.2/decisions/0034-ime-preedit-underline-visuals.md) | egui の未確定文字表示は下線ありにする（legacy_visuals = false） | v0.2 | superseded by 0089 |
+| [0035](v0.2/decisions/0035-gui-single-event-loop-multi-viewport.md) | 設定 GUI とログウィンドウを 1 つの eframe アプリの複数ビューポートで動かす | v0.2 | superseded by 0089 |
 | [0036](v0.2/decisions/0036-config-save-preserves-comments.md) | 設定の保存は toml_edit でコメント・書式を保持した部分更新にする | v0.2 | 承認 |
-| [0037](v0.2/decisions/0037-gui-invisible-host-viewport.md) | eframe のルートビューポートは不可視のホストにし、実ウィンドウは全て子にする | v0.2 | 承認 |
+| [0037](v0.2/decisions/0037-gui-invisible-host-viewport.md) | eframe のルートビューポートは不可視のホストにし、実ウィンドウは全て子にする | v0.2 | superseded by 0089 |
 | [0038](v0.2/decisions/0038-gui-win32-module.md) | GUI 用の Win32 モジュールを unsafe 許可リストに追加する | v0.2 | 承認 |
 | [0039](v0.2/decisions/0039-macro-section-in-config.md) | マクロ設定を `[macro] delay_ms` に移す（旧 `macro_delay_ms` も受け付ける） | v0.2 | 承認 |
 | [0040](v0.2/decisions/0040-menu-icons-rasterized-at-build-time.md) | トレイメニューのアイコンは Bootstrap Icons をビルド時にラスタライズする | v0.2 | 承認 |
 | [0041](v0.2/decisions/0041-local-time-for-session-banners.md) | ログのセッション境界は Win32 のローカル時刻で記録する | v0.2 | 承認 |
-| [0042](v0.2/decisions/0042-window-icons-white-and-tinted.md) | ウィンドウ内のアイコンは白で焼き、描画時に着色する | v0.2 | 承認 |
+| [0042](v0.2/decisions/0042-window-icons-white-and-tinted.md) | ウィンドウ内のアイコンは白で焼き、描画時に着色する | v0.2 | superseded by 0094 |
 | [0043](v0.3/decisions/0043-runtime-macro-recording.md) | 実行時のキーボードマクロ記録・再生の採用（Non-goals の一部緩和） | v0.3 | 承認 |
 | [0044](v0.3/decisions/0044-macro-replay-thread.md) | マクロ再生を専用スレッドで行う（不変条件 2・3 の改訂） | v0.3 | 承認 |
 | [0045](v0.3/decisions/0045-package-manager-channels.md) | winget / scoop の配布チャネル方針 | v0.3 | 承認 |
@@ -60,7 +60,7 @@
 | [0052](v0.4/decisions/0052-static-crt.md) | MSVC C ランタイムを静的リンクする（vcruntime140.dll 依存の排除） | v0.4 | 承認 |
 | [0053](v0.4/decisions/0053-test-inject-mode.md) | UI テスト自動化のための注入イベント受理モード（既定 OFF の Cargo feature） | v0.4 | 承認 |
 | [0054](v0.4/decisions/0054-rule-delete-keeps-comment-lines.md) | 規則を削除しても、その上のコメント行は残す | v0.4 | 承認 |
-| [0055](v0.5/decisions/0055-accesskit-for-child-viewports.md) | 子ビューポートに AccessKit を付ける方式 | v0.5 | 承認 |
+| [0055](v0.5/decisions/0055-accesskit-for-child-viewports.md) | 子ビューポートに AccessKit を付ける方式 | v0.5 | superseded by 0094 |
 | [0056](v0.5/decisions/0056-control-codes-in-the-log.md) | ログに制御コードを表示する（印字可能文字は出さない） | v0.5 | 承認 |
 | [0057](v0.5/decisions/0057-log-view-modes.md) | ログウィンドウを「判定」と「実況」の 2 モードにする | v0.5 | 承認 |
 | [0058](v0.5/decisions/0058-log-readability.md) | ログを「読める」ものにする — キー名・タグ・コンソール出力の一本化 | v0.5 | 承認 |
@@ -79,7 +79,7 @@
 | [0071](v0.8/decisions/0071-debug-console-must-not-kill-the-app.md) | `--debug` の出力経路で常駐を殺さない（QuickEdit と、書き込み失敗の panic） | v0.8 | 承認 |
 | [0072](v0.8/decisions/0072-cursor-keeps-tint-when-state-unknown.md) | IME の状態が「不明」のとき、カーソルの色は動かさない | v0.8 | 承認 |
 | [0073](v0.9/decisions/0073-restore-from-a-snapshot-taken-at-startup.md) | カーソルの復元は起動時に採った複製から行い、空の着色は入れない | v0.9 | 承認 |
-| [0074](v0.9/decisions/0074-egui-0-36-and-the-upstream-pr.md) | egui のフォークを 0.36.1 に載せ替え、wgpu を検証できないまま upstream PR を出す | v0.9 | 承認（決定 5 の外す条件は ADR 0088 が置き換え） |
+| [0074](v0.9/decisions/0074-egui-0-36-and-the-upstream-pr.md) | egui のフォークを 0.36.1 に載せ替え、wgpu を検証できないまま upstream PR を出す | v0.9 | superseded by 0094 |
 | [0075](v0.9/decisions/0075-a-half-installed-tint-must-say-so.md) | 半分だけ着いた着色は、そう言わなければならない | v0.9 | 承認 |
 | [0076](v1.0/decisions/0076-read-cursors-unscaled.md) | 拡大表示では、カーソルを DPI 非対応の文脈で読む | v1.0 | 承認 |
 | [0077](v1.0/decisions/0077-remember-the-chosen-config-file.md) | 設定ウィンドウで選んだ設定ファイルを、次回の起動へ引き継ぐ | v1.0 | 承認 |
@@ -103,3 +103,5 @@
 | [0095](v2.0/decisions/0095-headless-while-no-window.md) | 窓が 1 枚も無い間は、gpui を「窓なし」の状態に切り替える | v2.0 | 承認 |
 | [0096](v2.1/decisions/0096-one-load-procedure.md) | 起動と再読み込みは、同じ 1 つの関数で設定を有効にする | v2.1 | 承認 |
 | [0097](v2.1/decisions/0097-overlay-window.md) | オーバーレイの窓の配管を 1 つの型にし、見た目はパネルごとに残す | v2.1 | 承認 |
+| [0098](v2.1/decisions/0098-strokes-in-the-library.md) | 送るキーの列はライブラリの純粋関数で決め、`sender.rs` は送るだけにする | v2.1 | 承認 |
+| [0099](v2.1/decisions/0099-replay-asks-the-keyboard.md) | 記憶したマクロの再生は、1 打ごとに今の修飾キーを確かめる | v2.1 | 承認 |

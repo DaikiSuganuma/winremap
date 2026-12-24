@@ -1,6 +1,6 @@
 # ADR 0032: ログウィンドウは閉じずに隠す（winit イベントループの再作成不可への対応）
 
-- ステータス: accepted
+- ステータス: 一部上書き（[0089](../../v2.0/decisions/0089-gui-framework-gpui.md)）（窓は隠さず閉じる。**GUI のスレッドを終えないという決定は今も有効**（[ADR 0095](../../v2.0/decisions/0095-headless-while-no-window.md)）。2026-12-24 に整理）。元のステータス: accepted
 - 日付: 2026-07-21
 - 作成: Claude Code（AI モデル: claude-opus-4-8）／レビュー・承認: オーナー
 

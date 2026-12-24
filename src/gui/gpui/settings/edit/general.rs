@@ -251,7 +251,7 @@ impl SettingsWindow {
         pane
     }
 
-    /// "label  key  [slider]  value" for one numeric setting.
+    /// `label  key  [slider]  value` for one numeric setting.
     #[allow(clippy::too_many_arguments)] // One row, seven facts about it; a struct would only rename them.
     pub(super) fn slider_row(
         &mut self,

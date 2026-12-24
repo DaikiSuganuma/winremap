@@ -1,4 +1,4 @@
-//! The Japanese [`Texts`](super::Texts).
+//! The Japanese [`Texts`].
 
 use super::Texts;
 

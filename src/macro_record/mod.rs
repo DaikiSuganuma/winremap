@@ -26,14 +26,12 @@ use arc_swap::ArcSwapOption;
 use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
 use crate::i18n;
-use crate::sender::SideMods;
 use crate::thread_msg;
 use crate::worker::Worker;
 use winremap::keymap::KeyCombo;
 use winremap::recorder::{MAX_RECORDED_LEN, RecordKeys};
 
-/// Replay the stored macro. wParam carries the side-modifier state observed
-/// at the moment the key was pressed.
+/// Replay the stored macro.
 const MSG_PLAY: u32 = WM_APP + 0x31;
 /// Banner commands are waiting in [`BANNER_COMMANDS`].
 const MSG_BANNER: u32 = WM_APP + 0x32;
@@ -152,12 +150,12 @@ pub fn notify_foreground_changed() {
 /// `PostThreadMessageW` (invariant 2, exception 4 / ADR 0044). Returns
 /// whether a replay was requested, so the caller can log why nothing
 /// happened.
-pub fn request_replay(held: SideMods) -> bool {
+pub fn request_replay() -> bool {
     let tid = THREAD.thread_id();
     if tid == 0 || is_replaying() || RECORDED.load().is_none() {
         return false;
     }
-    thread_msg::post_to_thread(tid, MSG_PLAY, usize::from(held));
+    thread_msg::post_to_thread(tid, MSG_PLAY, 0);
     true
 }
 
@@ -203,9 +201,9 @@ fn run(banner: &banner::Banner) {
     // The count while a recording banner is up, so a focus change can
     // redraw it against the new app without the hook resending anything.
     let mut recording: Option<usize> = None;
-    while let Some((message, wparam)) = thread_msg::next_thread_message() {
+    while let Some((message, _)) = thread_msg::next_thread_message() {
         match message {
-            MSG_PLAY => replay(banner, wparam as SideMods),
+            MSG_PLAY => replay(banner),
             MSG_BANNER => {
                 while let Some(command) = next_banner_command() {
                     match command {
@@ -266,7 +264,7 @@ fn next_banner_command() -> Option<BannerCommand> {
     BANNER_COMMANDS.lock().ok()?.pop_front()
 }
 
-fn replay(banner: &banner::Banner, held: SideMods) {
+fn replay(banner: &banner::Banner) {
     let Some(commands) = RECORDED.load_full() else {
         return;
     };
@@ -285,7 +283,7 @@ fn replay(banner: &banner::Banner, held: SideMods) {
         // and the keys that follow are its doing rather than their typing.
         crate::gui::log::action(&i18n::macro_record_replaying(&commands));
     }
-    crate::sender::send_recorded(&commands, held);
+    crate::sender::send_recorded(&commands);
     banner.hide();
     REPLAYING.store(false, Ordering::Relaxed);
 }
