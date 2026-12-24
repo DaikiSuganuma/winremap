@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it.** Moving or deleting a keymap during the three-second countdown could put
   the name on another keymap; deleting the one that asked now ends the
   countdown.
+- **Symbol keys are spelled the same way everywhere.** An output, the recording
+  keys, the recorded macro and the recording banner showed `C-Oem1` where the
+  input beside them said `C-;`. The config file is unchanged; both spellings
+  still work in it.
 - A config file that gets both the macro delay and the recording keys wrong is
   told about both at once.
 - `--help` recommends the same `--macro-delay` values as the README.

@@ -74,7 +74,7 @@
 | [0066](v0.8/decisions/0066-zola-static-site.md) | ヘルプサイトを Zola で生成し、生成物をリポジトリにコミットする | v0.8 | 承認 |
 | [0067](v0.8/decisions/0067-ime-cursor-color.md) | IME の状態をマウスカーソルの色で示す（`SetSystemCursor` と、異常終了の検出） | v0.8 | 承認 |
 | [0068](v0.8/decisions/0068-debug-console.md) | `--debug` は自前のコンソールを開き、閉じられるまで残す（ADR 0029 の決定 1 を覆す） | v0.8 | 承認 |
-| [0069](v0.8/decisions/0069-interactive-acceptance-harness.md) | 受け入れテストの対話ハーネス（チェックリストを読み、チェックリストへ書く） | v0.8 | 承認 |
+| [0069](v0.8/decisions/0069-interactive-acceptance-harness.md) | 受け入れテストの対話ハーネス（チェックリストを読み、チェックリストへ書く） | v0.8 | 一部上書き（0100） |
 | [0070](v0.8/decisions/0070-agent-led-acceptance.md) | 受け入れの対話は AI エージェントが司会する（ハーネスは道具に下ろす） | v0.8 | 承認 |
 | [0071](v0.8/decisions/0071-debug-console-must-not-kill-the-app.md) | `--debug` の出力経路で常駐を殺さない（QuickEdit と、書き込み失敗の panic） | v0.8 | 承認 |
 | [0072](v0.8/decisions/0072-cursor-keeps-tint-when-state-unknown.md) | IME の状態が「不明」のとき、カーソルの色は動かさない | v0.8 | 承認 |
@@ -105,3 +105,4 @@
 | [0097](v2.1/decisions/0097-overlay-window.md) | オーバーレイの窓の配管を 1 つの型にし、見た目はパネルごとに残す | v2.1 | 承認 |
 | [0098](v2.1/decisions/0098-strokes-in-the-library.md) | 送るキーの列はライブラリの純粋関数で決め、`sender.rs` は送るだけにする | v2.1 | 承認 |
 | [0099](v2.1/decisions/0099-replay-asks-the-keyboard.md) | 記憶したマクロの再生は、1 打ごとに今の修飾キーを確かめる | v2.1 | 承認 |
+| [0100](v2.1/decisions/0100-acceptance-without-a-person.md) | 受け入れは AI が VM の仮想キーボードで行い、人は日常の運用で気づいたことを報告する | v2.1 | 承認 |
