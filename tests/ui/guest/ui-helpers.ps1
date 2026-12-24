@@ -2,7 +2,7 @@
 # reaching WinRemap from outside it: finding its windows and its tray icon,
 # opening the tray menu, pressing what UI Automation exposes.
 #
-# The caller provides Say([string]) before dot-sourcing this; these helpers
+# Dot-source report.ps1 before this, which is where Say comes from; these helpers
 # report what they could not do rather than throwing, because a check that
 # dies silently is indistinguishable from one that never ran.
 #
@@ -251,4 +251,19 @@ function Start-App([string]$Config, [string]$Lang = "en", [string[]]$Extra = @()
     Start-Process $exe -ArgumentList $argv
     Start-Sleep -Seconds 6
     return $t
+}
+
+# The pixels of a window as they are on the screen, for the questions the UI
+# Automation tree cannot answer about itself.
+Add-Type -AssemblyName System.Drawing
+function Save-Shot([string]$path, $w) {
+    if (-not $w) { Say ("  screenshot: no window for " + $path); return }
+    $r = $w.Current.BoundingRectangle
+    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose()
+    $bmp.Dispose()
+    Say ("  screenshot: $path  " + [int]$r.Width + "x" + [int]$r.Height)
 }

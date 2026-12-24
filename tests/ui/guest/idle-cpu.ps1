@@ -11,22 +11,10 @@
 $ErrorActionPreference = "Continue"
 $exe = "C:\Test\winremap.exe"
 $outPath = "C:\Test\93-idle-cpu.txt"
-$lines = New-Object System.Collections.Generic.List[string]
-function Say([string]$s) { $lines.Add($s) }
-function Flush { $lines | Set-Content $outPath -Encoding UTF8 }
-trap { Say "EXCEPTION: $_"; Say $_.ScriptStackTrace; Flush; exit 1 }
+. "$PSScriptRoot\report.ps1"
+trap { Stop-OnError $_ }
 
 . "$PSScriptRoot\ui-helpers.ps1"
-
-Add-Type -AssemblyName System.Drawing
-function Save-Shot([string]$path, $w) {
-    $r = $w.Current.BoundingRectangle
-    $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
-    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $bmp.Dispose()
-}
 
 function Sample([string]$label, [int]$seconds) {
     $p = Get-Process winremap -ErrorAction Stop | Select-Object -First 1
@@ -61,8 +49,5 @@ Start-Sleep -Seconds 1
 $w = Get-WindowLike "WinRemap*settings"
 if ($w) { Save-Shot "C:\Test\idle-reopened-settings.png" $w }
 Get-Process winremap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$ok = $opened -and $closed -and ($left -eq 0) -and $reopened
-Say ("RESULT: {0} of 1 checks passed" -f $(if ($ok) { 1 } else { 0 }))
-if (-not $ok) { Say "FAILED: windows-opened-and-closed" }
-Flush
-exit $(if ($ok) { 0 } else { 1 })
+Check "windows-opened-and-closed" ($opened -and $closed -and ($left -eq 0) -and $reopened) ""
+Complete-Report
