@@ -322,7 +322,9 @@ $checks = [ordered]@{
     }
     # A macro replayed while modifiers are pressed on top of it (ADR 0099).
     # Injected keys, so the test-inject build; no tray, no windows.
-    "07-macro-replay" = @{ Script = "07-macro-replay.ps1"; Result = "07-macro-replay.txt"; NeedsTray = $false; NeedsInject = $true }
+    "07-macro-replay" = @{ Script = "07-macro-replay.ps1"; Result = "07-macro-replay.txt"; NeedsTray = $false; NeedsInject = $true
+        Files = @("macro-replay.png")
+    }
     # The GUI thread and its two windows as things that open, close and come
     # back (ADR 0089): written when the windows moved to gpui, whose loop keeps
     # running with no window at all. The name is from then.
@@ -357,7 +359,7 @@ $checks = [ordered]@{
     # (a test-inject build of it).
     "94-overlay-shots" = @{ Script = "overlay-shots.ps1"; Result = "94-overlay-shots.txt"; NeedsTray = $true; NeedsInject = $true
         Diagnostic = $true
-        Files      = @("overlay-ime-on.png", "overlay-ime-off.png", "overlay-recording.png", "overlay-recorded.png", "symbols-general.png", "symbols-keymap.png")
+        Files      = @("overlay-ime-on.png", "overlay-recording.png", "symbols-general.png", "symbols-keymap.png")
     }
     # Diagnostic, not part of the suite: it narrows down where the defect
     # 06-foreground-line found actually lives, by making the same switch under

@@ -31,10 +31,15 @@ public class Ov {
 }
 '@
 
+function Test-Overlay([string]$class) {
+    $h = [Nat]::FindWindow($class, [NullString]::Value)
+    return ($h -ne [IntPtr]::Zero -and [Ov]::IsWindowVisible($h))
+}
+
 # Photographs the overlay of that window class, if it is up.
 function Save-Overlay([string]$class, [string]$name) {
     $h = [Nat]::FindWindow($class, [NullString]::Value)
-    $up = $h -ne [IntPtr]::Zero -and [Ov]::IsWindowVisible($h)
+    $up = Test-Overlay $class
     $r = New-Object Ov+RECT
     if ($up) {
         [Ov]::GetWindowRect($h, [ref]$r) | Out-Null
@@ -58,13 +63,13 @@ if (-not $pad) { Complete-Report }
 [Ov]::ShowWindow([IntPtr]$pad.Current.NativeWindowHandle, 3) | Out-Null
 Start-Sleep -Seconds 7
 
-# VK_IME_ON and VK_IME_OFF: the panel says which, whatever came before.
+# VK_IME_ON brings the panel up and VK_IME_OFF takes it down at once.
 [Nat]::Key(0x16)
 Start-Sleep -Milliseconds 700
 Save-Overlay "winremap.ime_indicator" "overlay-ime-on"
 [Nat]::Key(0x1A)
 Start-Sleep -Milliseconds 700
-Save-Overlay "winremap.ime_indicator" "overlay-ime-off"
+Check "overlay-hides-when-off" (-not (Test-Overlay "winremap.ime_indicator")) ""
 Start-Sleep -Seconds 7
 
 [Nat]::Chord(0xA0, 0x79)
@@ -73,7 +78,7 @@ Start-Sleep -Milliseconds 500
 Save-Overlay "winremap.macro_record_banner" "overlay-recording"
 [Nat]::Chord(0xA0, 0x79)
 Start-Sleep -Milliseconds 300
-Save-Overlay "winremap.macro_record_banner" "overlay-recorded"
+Check "banner-hides-when-stopped" (-not (Test-Overlay "winremap.macro_record_banner")) ""
 
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Open-Settings | Out-Null

@@ -42,8 +42,12 @@ $DIGITS = "12345678901234567890"
 function Get-PadText {
     foreach ($e in $pad.FindAll($desc, $any)) {
         if ("$($e.Current.ControlType.ProgrammaticName)" -notmatch "Document|Edit") { continue }
-        try { return ([string]$e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value).Trim() }
-        catch { }
+        # An empty one is skipped: Notepad has more than one such element.
+        try {
+            $v = [string]$e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+            if ($v) { return $v.Trim() }
+        }
+        catch { Say ("  cannot read '" + $e.Current.Name + "': $_") }
     }
     return ""
 }
@@ -61,18 +65,20 @@ function Get-ModifiersDown {
     return ($down -join " ")
 }
 
-# Replays into an empty document, running $During 300 ms in, and returns the
+# Replays into an empty document, running $During some 80 ms in, and returns the
 # text once the replay has had time to finish.
 function Get-Replayed([scriptblock]$During) {
     Clear-Pad
     [Kb]::Down($F10); Start-Sleep -Milliseconds 40; [Kb]::Up($F10)
-    Start-Sleep -Milliseconds 260
+    Start-Sleep -Milliseconds 40
     & $During
-    Start-Sleep -Milliseconds 2500
+    Start-Sleep -Milliseconds 1500
     return Get-PadText
 }
 
 Start-App "C:\Test\macro-replay.toml" "en" @('--accept-injected') | Out-Null
+# A config with a mistake in it leaves a dialog and no remapper.
+Check "winremap-running" ([bool](Get-Process winremap -ErrorAction SilentlyContinue) -and -not (Get-AppWindows)) "started, and nothing to complain about"
 Start-Process notepad.exe
 Start-Sleep -Seconds 5
 $pad = $null
@@ -86,7 +92,11 @@ foreach ($c in $DIGITS.ToCharArray()) { [Nat]::Key([byte][int]$c) }
 [Nat]::Chord($SHIFT, $F10)
 Start-Sleep -Milliseconds 500
 $t = Get-PadText
+Save-Shot "C:\Test\macro-replay.png" $pad
 Check "the-digits-are-typed" ($t -eq $DIGITS) "'$t'"
+if ($t -ne $DIGITS) {
+    foreach ($e in $pad.FindAll($desc, $any)) { Say ("  " + $e.Current.ControlType.ProgrammaticName + " '" + $e.Current.Name + "'") }
+}
 
 $t = Get-Replayed { }
 Check "undisturbed-replay" ($t -eq $DIGITS) "'$t'"
@@ -94,7 +104,7 @@ Check "undisturbed-replay" ($t -eq $DIGITS) "'$t'"
 foreach ($m in @(@("ctrl", $CTRL), @("shift", $SHIFT))) {
     $name = $m[0]; $vk = $m[1]
 
-    $t = Get-Replayed { [Kb]::Down($vk); Start-Sleep -Milliseconds 200; [Kb]::Up($vk) }
+    $t = Get-Replayed { [Kb]::Down($vk); Start-Sleep -Milliseconds 80; [Kb]::Up($vk) }
     $left = Get-ModifiersDown
     Check "$name-tapped-midway" ($t -eq $DIGITS) "'$t'"
     Check "$name-tapped-is-up-after" (-not $left) "still down: '$left'"
@@ -112,9 +122,9 @@ foreach ($m in @(@("ctrl", $CTRL), @("shift", $SHIFT))) {
     Clear-Pad
     [Kb]::Down($F10); [Kb]::Up($F10)
     [Kb]::Down($vk)
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 120
     [Kb]::Up($vk)
-    Start-Sleep -Milliseconds 2500
+    Start-Sleep -Milliseconds 1500
     $t = Get-PadText
     $left = Get-ModifiersDown
     Check "$name-let-go-midway" ($t -eq $DIGITS) "'$t'"
